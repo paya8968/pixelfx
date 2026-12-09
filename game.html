@@ -2,6 +2,8 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>風塵三俠</title>
 <meta name="claude:search" content="以唐代傳奇《虯髯客傳》為題材的 2D 橫向卷軸動作小遊戲。玩家扮演李靖，帶著紅拂穿過隋末亂世，在旅店遇見虯髯客，最後在太原見到李世民。水墨風格，鍵盤或觸控操作，類似橫向卷軸平台動作遊戲。">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,9 +21,28 @@ button:focus-visible{outline:3px solid #b3261e;outline-offset:2px}
 [hidden]{display:none!important}#end{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap;max-width:960px;width:100%}input{font:inherit;font-size:20px;height:54px;width:9em;padding:0 10px;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:6px}ol{max-width:960px;width:100%;margin:6px 0 0;padding-left:1.6em}
 button.img{background-color:transparent;background-size:contain;background-repeat:no-repeat;background-position:center;image-rendering:pixelated;border:0;font-size:0}button.img:active{filter:brightness(.8)}
 p{margin:10px 0 0;font-size:14px;max-width:960px;opacity:.8}
+#rot{display:none}
+body.m{position:fixed;inset:0;padding:0;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.m #c{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.78vh);width:min(100vw,177.78dvh);max-width:none;border:0}
+.m p,.m h3,.m ol{display:none}
+.m .pad{display:contents}
+.m .pad div{position:fixed;z-index:2;bottom:calc(10px + env(safe-area-inset-bottom,0px));gap:8px}
+.m .pad div:first-child{left:calc(14px + env(safe-area-inset-left,0px))}
+.m .pad div:last-child{right:calc(14px + env(safe-area-inset-right,0px));display:grid;grid-template-columns:repeat(3,auto);grid-template-areas:". s u" "g j a";align-items:end;justify-items:center}
+.m .pad button{width:60px;height:60px;border-radius:50%;background-color:rgba(20,32,42,.5);color:#fff;border:2px solid rgba(255,255,255,.45)}
+.m .pad button:active{background-color:rgba(179,38,30,.7)}
+.m #bl,.m #br{width:72px;height:72px}
+.m #ba{grid-area:a;width:78px;height:78px}.m #bj{grid-area:j}.m #bg{grid-area:g}.m #bs{grid-area:s}.m #bu{grid-area:u}
+.m:not([data-st="play"]) .pad div{visibility:hidden}
+.m #end{position:fixed;z-index:3;left:0;right:0;bottom:8px;margin:0 auto;width:max-content;max-width:96vw;justify-content:center;color:#fff}
+.m #end:not([hidden])~#lb{display:block;position:fixed;z-index:3;right:12px;top:8px;width:auto;max-height:60vh;overflow:auto;font-size:14px;color:#fff;background:rgba(0,0,0,.6);padding:6px 12px 6px 30px}
+@media (orientation:portrait){.m #rot{display:flex;position:fixed;inset:0;z-index:9;background:#1d2a33;color:#f4f6f6;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;font-size:24px}}
+#rot i{display:block;width:54px;height:96px;border:4px solid #f4f6f6;border-radius:10px;animation:turn 2s ease-in-out infinite}
+@keyframes turn{0%,20%{transform:rotate(0)}70%,100%{transform:rotate(-90deg)}}
 </style>
 </head>
 <body>
+<div id="rot"><i></i><b>請把手機橫過來玩</b><button>全螢幕開始</button></div>
 <canvas id="c" width="960" height="540" aria-label="風塵三俠 遊戲畫面"></canvas>
 <div class="pad"><div><button id="bl">◀</button><button id="br">▶</button></div><div><button id="bj">跳</button><button id="ba">劍</button><button id="bg">守</button><button id="bs">髯</button><button id="bu">破</button></div></div>
 <div id="end" hidden><span id="row"><input id="nm" maxlength="12" placeholder="你的暱稱"> <button id="go">送出成績</button></span><button id="again">再玩一次</button><span id="lbm"></span></div>
@@ -393,7 +414,18 @@ function draw(){
 }
 let last=0;
 const $=id=>document.getElementById(id);
-function loop(t){requestAnimationFrame(loop);if(t-last<15)return;last=t;step();g.save();if(shk>.5){g.translate((Math.random()-.5)*shk,(Math.random()-.5)*shk);shk*=.8}draw();g.restore();
+// ===== 手機：只能橫向玩、全螢幕 =====
+const MOB=matchMedia('(pointer:coarse)').matches;if(MOB)document.body.classList.add('m');
+const portrait=()=>MOB&&matchMedia('(orientation:portrait)').matches;
+async function goFull(){const d=document.documentElement;
+  try{if(!document.fullscreenElement&&d.requestFullscreen)await d.requestFullscreen({navigationUI:'hide'});
+    if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}}
+// 瀏覽器規定全螢幕必須由觸碰觸發，所以橫放後的第一次點擊會進入全螢幕
+if(MOB){addEventListener('pointerup',e=>{if(e.target.tagName!='INPUT')goFull()},true);
+  addEventListener('contextmenu',e=>e.preventDefault())}
+function loop(t){requestAnimationFrame(loop);if(t-last<15)return;last=t;
+  if(portrait()){T.l=T.r=T.g=0;return}
+  if(document.body.dataset.st!=st){document.body.dataset.st=st;if(st!='play')T.l=T.r=T.g=0}step();g.save();if(shk>.5){g.translate((Math.random()-.5)*shk,(Math.random()-.5)*shk);shk*=.8}draw();g.restore();
   if(st!=pst){pst=st;const over=st=='dead'||st=='win';$('end').hidden=!over;
     if(over){submitted=0;$('row').hidden=false;$('lbm').textContent='';$('nm').value=localStorage.getItem('nm')||'';loadLB()}}}
 async function loadLB(){try{const r=await(await fetch('/api/leaderboard')).json();
