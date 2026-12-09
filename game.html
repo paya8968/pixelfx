@@ -128,7 +128,7 @@ function press(c){
   if((c=='KeyU'||c=='KeyC')&&mu>=100&&!P.stun){mu=0;spin=50;pfx('boom',P.x,GY,P.f);P.at=0;P.buf=0}
   if((c=='KeyL'||c=='KeyX')&&met>=1&&skillCD<=0){skillCD=300;skillT=26;pfx('cleave',P.x+P.f*140,GY,P.f)}
 }
-addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;konami(e.code);
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   if(!K[e.code])press(e.code);K[e.code]=1;
 });
@@ -137,8 +137,8 @@ cv.onpointerdown=()=>{if(st=='title'||st=='dialog')press('Enter')};
 [['bl','l'],['br','r'],['bg','g']].forEach(([id,k])=>{const b=document.getElementById(id);
   b.onpointerdown=e=>{T[k]=1;e.preventDefault()};
   b.onpointerup=b.onpointerleave=b.onpointercancel=()=>T[k]=0});
-document.getElementById('bj').onpointerdown=e=>{e.preventDefault();press('Space')};
-document.getElementById('ba').onpointerdown=e=>{e.preventDefault();press('KeyJ')};
+document.getElementById('bj').onpointerdown=e=>{e.preventDefault();konami('KeyA');press('Space')};
+document.getElementById('ba').onpointerdown=e=>{e.preventDefault();konami('KeyB');press('KeyJ')};
 document.getElementById('bu').onpointerdown=e=>{e.preventDefault();press('KeyU')};
 document.getElementById('bs').onpointerdown=e=>{e.preventDefault();press('KeyL')};
 
@@ -155,7 +155,9 @@ function burst(big){
     else if(!e.boss){e.s=4;e.st=Math.max(e.st,18);e.aw=0}});
   fx(P.x,P.y-36,R,big?18:10);hs=big?9:4;shk=big?12:5;
 }
+const DEV={on:0,god:0,mu:0,free:0,used:0};
 function hurt(n,fx_,cost){
+  if(DEV.god)return 0;
   if(P.inv>0)return -1;
   if(P.g>0){P.f=Math.sign(fx_-P.x)||P.f;
     if(P.g<=12){P.inv=30;P.sp=Math.min(100,P.sp+35);P.pf=34;burst(1);return 2}
@@ -168,6 +170,7 @@ function hurt(n,fx_,cost){
 function step(){
   tick++;
   if(st!='play')return;
+  if(DEV.mu)mu=100;
   if(hs>0){hs--;return}
   if(cnt>0&&--cnt==0)cn=0;
   FX=FX.filter(f=>--f.t>0);
@@ -425,21 +428,42 @@ let last=0;
 const $=id=>document.getElementById(id);
 // ===== 手機：只能橫向玩、全螢幕 =====
 const MOB=matchMedia('(pointer:coarse)').matches;if(MOB)document.body.classList.add('m');
-const portrait=()=>MOB&&matchMedia('(orientation:portrait)').matches;
+const portrait=()=>MOB&&!DEV.free&&matchMedia('(orientation:portrait)').matches;
 async function goFull(){const d=document.documentElement;
   try{if(!document.fullscreenElement&&d.requestFullscreen)await d.requestFullscreen({navigationUI:'hide'});
     if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}}
 // 瀏覽器規定全螢幕必須由觸碰觸發，所以橫放後的第一次點擊會進入全螢幕
-if(MOB){addEventListener('pointerup',e=>{if(e.target.tagName!='INPUT')goFull()},true);
+if(MOB){addEventListener('pointerup',e=>{if(e.target.tagName!='INPUT'&&!DEV.free)goFull()},true);
   addEventListener('contextmenu',e=>e.preventDefault())}
 function loop(t){requestAnimationFrame(loop);if(t-last<15)return;last=t;
   if(portrait()){T.l=T.r=T.g=0;return}
   if(document.body.dataset.st!=st){document.body.dataset.st=st;if(st!='play')T.l=T.r=T.g=0}step();g.save();if(shk>.5){g.translate((Math.random()-.5)*shk,(Math.random()-.5)*shk);shk*=.8}draw();g.restore();
   if(st!=pst){pst=st;const over=st=='dead'||st=='win';$('end').hidden=!over;
     if(over){submitted=0;$('row').hidden=false;$('lbm').textContent='';$('nm').value=localStorage.getItem('nm')||'';loadLB()}}}
+// ===== 開發者模式：↑↑↓↓←→←→ B A（手機：在畫面上依序滑動，再按「劍」「跳」）=====
+const KC=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','KeyB','KeyA'];let kp=0;
+function konami(c){kp=c==KC[kp]?kp+1:(c==KC[0]?1:0);if(kp==KC.length){kp=0;devPanel()}}
+let sx=0,sy=0;cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
+cv.addEventListener('pointerup',e=>{const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<40)return;
+  konami(Math.abs(dx)>Math.abs(dy)?(dx>0?'ArrowRight':'ArrowLeft'):(dy>0?'ArrowDown':'ArrowUp'))});
+function devPanel(){DEV.on=1;DEV.used=1;let p=$('dev');if(p){p.hidden=!p.hidden;return}
+  p=document.createElement('div');p.id='dev';
+  p.style.cssText='position:fixed;z-index:30;left:8px;top:8px;background:rgba(0,0,0,.82);color:#fff;padding:8px;border-radius:8px;font:14px sans-serif;display:flex;flex-wrap:wrap;gap:6px;max-width:92vw';
+  const add=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='padding:8px 10px;font-size:14px';
+    b.onclick=e=>{e.stopPropagation();fn(b)};b.onpointerdown=e=>e.stopPropagation();p.appendChild(b);return b};
+  const tg=(t,k,fn)=>add(t+'：關',b=>{DEV[k]=!DEV[k];b.textContent=t+'：'+(DEV[k]?'開':'關');if(fn)fn()});
+  tg('解除橫向/全螢幕限制','free',()=>{document.body.classList.toggle('m',!DEV.free&&MOB);
+    if(DEV.free){try{document.exitFullscreen&&document.fullscreenElement&&document.exitFullscreen();screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}}});
+  tg('無敵','god');tg('氣條常滿','mu');
+  add('傳到旅店前',()=>{P.x=INN-420});add('傳到王前',()=>{P.x=GATE-700});add('傳到城門',()=>{P.x=GATE-250});
+  add('收起面板',()=>{p.hidden=true});
+  document.body.appendChild(p);const t=document.createElement('div');t.textContent='開發者模式已開啟（本局成績不會送出）';
+  t.style.cssText='position:fixed;z-index:31;left:50%;top:60px;transform:translateX(-50%);background:#b3261e;color:#fff;padding:6px 12px;border-radius:6px;font:14px sans-serif';
+  document.body.appendChild(t);setTimeout(()=>t.remove(),2500)}
 async function loadLB(){try{const r=await(await fetch('/api/leaderboard')).json();
   $('lb').replaceChildren(...r.slice(0,10).map(x=>{const it=document.createElement('li');it.textContent=x.name+'　'+x.score+(x.win?' ★':'');return it}))}catch(e){}}
-$('go').onclick=async()=>{const n=$('nm').value.trim().slice(0,12);if(!n||submitted)return;submitted=1;
+$('go').onclick=async()=>{const n=$('nm').value.trim().slice(0,12);if(!n||submitted)return;
+  if(DEV.used){$('lbm').textContent='用過開發者模式，成績不送出';return}submitted=1;
   try{localStorage.setItem('nm',n)}catch(e){}
   try{const r=await fetch('/api/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,score:sc,win:st=='win'})});
     if(!r.ok)throw 0;$('row').hidden=true;$('lbm').textContent='已送出，排行榜更新了';loadLB()}
