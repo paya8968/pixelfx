@@ -26,7 +26,7 @@ p{margin:10px 0 0;font-size:14px;max-width:960px;opacity:.8}
 <div class="pad"><div><button id="bl">◀</button><button id="br">▶</button></div><div><button id="bj">跳</button><button id="ba">劍</button><button id="bg">守</button><button id="bs">髯</button><button id="bu">破</button></div></div>
 <div id="end" hidden><span id="row"><input id="nm" maxlength="12" placeholder="你的暱稱"> <button id="go">送出成績</button></span><button id="again">再玩一次</button><span id="lbm"></span></div>
 <p>鍵盤：← → 移動　Space 跳　J 連按三段斬　U 李靖無雙「破陣」（藍條集滿）　S／↓ 格擋震開敵人（剛舉盾被打＝彈反震暈）　L 虯髯客出手（遇到他之後）　對話按 Space／點畫面</p>
-<h3 style="margin:14px 0 0">排行榜</h3><ol id="lb"></ol>
+<p id="pxs">特效：</p><h3 style="margin:14px 0 0">排行榜</h3><ol id="lb"></ol>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
 const W=960,H=540,GY=450,L=5600,INN=3980,GATE=5420;
@@ -52,14 +52,21 @@ let PX=null;const PM={},PS=2,pc=document.createElement('canvas');pc.width=W/PS;p
 const PLIST={slash:'melee/sword-slash',cleave:'melee/heavy-cleave',crit:'impacts/critical-hit',quake:'impacts/ground-slam',boom:'explosions/big-explosion'};
 let PD='./pixelfx/';
 import(PD+'core/index.js').catch(()=>import((PD='./src/')+'core/index.js')).then(m=>{PX={m,frame:m.createFrame(pc.width,pc.height),img:new ImageData(pc.width,pc.height)};
-  for(const k in PLIST)import(PD+'fx/'+PLIST[k]+'.js').then(x=>PM[k]=x).catch(e=>console.warn('pixelfx 缺少',PLIST[k],e))}).catch(e=>console.warn('pixelfx 未載入',e));
-function pfx(k,x,y,dir){if(!PX||!PM[k])return;if(PF.length>=4)PF.shift();
-  try{const f=PX.m.createFx(PM[k],{x:(x-cam)/PS,y:y/PS,flip:dir<0});f.at=cam;PF.push(f)}catch(e){console.warn(e)}}
+  for(const k in PLIST)import(PD+'fx/'+PLIST[k]+'.js').then(x=>{PM[k]=x;pxMsg('✓'+k)}).catch(e=>pxMsg('✗'+PLIST[k]));
+  import(PD+'fx/weather/rain.js').then(x=>{RN={fx:m.createFx(x,{x:160,y:170}),frame:m.createFrame(320,180),img:new ImageData(320,180)};pxMsg('✓rain')}).catch(e=>pxMsg('✗rain '+e.message))}).catch(e=>pxMsg('pixelfx 未載入：'+e.message));
+function pxMsg(t){const el=document.getElementById('pxs');el.textContent+=t+'　'}
+let RN=null,rt=0;const rc=document.createElement('canvas');rc.width=320;rc.height=180;const rg=rc.getContext('2d');
+function drawRain(){if(!RN)return;
+  try{if(rt++%2==0){RN.fx.update(1/30);PX.m.clearFrame(RN.frame);RN.fx.draw(RN.frame);PX.m.composite(RN.frame,RN.img.data,null);rg.putImageData(RN.img,0,0)}
+    g.imageSmoothingEnabled=false;g.drawImage(rc,0,0,W,H)}
+  catch(e){pxMsg('雨天錯誤：'+e.message);RN=null}}
+function pfx(k,x,y,dir){if(!PX||!PM[k])return;if(PF.length>=4){const i=PF.findIndex(f=>f.k!='quake'&&f.k!='boom');PF.splice(Math.max(0,i),1)}
+  try{const f=PX.m.createFx(PM[k],{x:(x-cam)/PS,y:y/PS,flip:dir<0});f.at=cam;f.k=k;PF.push(f)}catch(e){pxMsg(k+' 錯誤：'+e.message)}}
 function drawPF(){if(!PX||!PF.length)return;
   try{PF.forEach(f=>f.update(1/60));PF=PF.filter(f=>!f.done());g.imageSmoothingEnabled=false;
-    PF.forEach(f=>{PX.m.clearFrame(PX.frame);f.draw(PX.frame,'back');f.draw(PX.frame,'front');
+    PF.forEach(f=>{PX.m.clearFrame(PX.frame);f.draw(PX.frame);
       PX.m.composite(PX.frame,PX.img.data,null);pg.putImageData(PX.img,0,0);g.drawImage(pc,Math.round(f.at-cam),0,W,H)})}
-  catch(e){console.warn(e);PF=[]}}
+  catch(e){pxMsg('特效錯誤：'+e.message);PF=[]}}
 function init(){
   PF=[];
   P={x:100,y:GY,vx:0,vy:0,hp:4,max:4,f:1,atk:0,at:0,g:0,gcd:0,stun:0,sp:100,pf:0,inv:0,gr:1,buf:0,cb:0,cbt:0};hs=0;shk=0;FX=[];cn=0;cnt=0;mu=50;spin=0;kos=0;qa=0;qt=0;
@@ -328,7 +335,7 @@ function draw(){
   if(P.pf>0)label('彈！',30,P.x-cam,P.y-92,'center','#b3261e');
   FX.forEach(f=>{const k=1-f.t/f.m;g.strokeStyle='rgba(255,244,214,'+(f.t/f.m)+')';g.lineWidth=4;g.beginPath();g.arc(f.x-cam,f.y,f.r*(.3+.7*k),0,7);g.stroke()});
   if(cn>1)label(cn+' 連擊',30,W-24,76,'right','#b3261e');
-  drawPF();
+  drawRain();drawPF();
   // HUD
   g.fillStyle='rgba(20,32,42,.7)';g.fillRect(16,78,124,9);g.fillStyle=mu>=100?'#b3261e':'#8fc4e8';g.fillRect(18,80,120*mu/100,5);
   if(mu>=100)label('破陣 U 就緒',18,16,106,'left','#b3261e');
