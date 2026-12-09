@@ -70,7 +70,7 @@ function tile(im,f,y){const w=im.width,o=-((cam*f)%w);for(let x=o;x<W;x+=w)g.dra
 
 // ===== pixelfx 特效（https://github.com/patch-gg/pixelfx，MIT）。把它的 src 資料夾複製過來並改名 pixelfx；沒放也能玩 =====
 let PX=null;const PM={},PS=2,pc=document.createElement('canvas');pc.width=W/PS;pc.height=H/PS;const pg=pc.getContext('2d');
-const PLIST={slash:'melee/sword-slash',cleave:'melee/heavy-cleave',crit:'impacts/blunt-hit',quake:'impacts/ground-slam',combo:'moves/sword-combo',boom:'explosions/big-explosion'};
+const PLIST={slash:'melee/sword-slash',cleave:'melee/heavy-cleave',crit:'impacts/blunt-hit',quake:'impacts/ground-slam',double:'melee/double-slash',boom:'explosions/big-explosion'};
 let PD='./pixelfx/';
 import(PD+'core/index.js').catch(()=>import((PD='./src/')+'core/index.js')).then(m=>{PX={m,frame:m.createFrame(pc.width,pc.height),img:new ImageData(pc.width,pc.height)};
   for(const k in PLIST)import(PD+'fx/'+PLIST[k]+'.js').then(x=>{PM[k]=x;pxMsg('✓'+k)}).catch(e=>pxMsg('✗'+PLIST[k]));
@@ -83,26 +83,25 @@ function drawRain(){if(!RN)return;
     g.imageSmoothingEnabled=false;g.globalAlpha=.6;g.drawImage(rc,0,0,W,H);g.globalAlpha=1}
   catch(e){pxMsg('雨天錯誤：'+e.message);RN=null}}
 // 弓兵的箭：pixelfx projectiles/arrow（原地循環的飛行動畫），所有箭共用同一張
-let AW=null;const ac=document.createElement('canvas');ac.width=224;ac.height=96;const ag=ac.getContext('2d');
+const ACT={slash:1,double:1,cleave:1};let AW=null;const ac=document.createElement('canvas');ac.width=224;ac.height=96;const ag=ac.getContext('2d');
 function renderArrow(){if(!AW||!AR.length)return;
   try{AW.fx.update(1/60);PX.m.clearFrame(AW.frame);AW.fx.draw(AW.frame);PX.m.composite(AW.frame,AW.img.data,null);ag.putImageData(AW.img,0,0);
     if(!AW.box){const d=AW.img.data;let x2=0,y1=96,y2=0;
       for(let i=3;i<d.length;i+=4)if(d[i]>200){const x=(i>>2)%224,y=(i>>2)/224|0;x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y)}
       if(x2)AW.box={x:x2,y:(y1+y2)/2}}}
   catch(e){pxMsg('箭矢錯誤：'+e.message);AW=null}}
-function pfx(k,x,y,dir,n){if(!PX||!PM[k])return;if(PF.length>=6){const i=PF.findIndex(f=>f.k!='quake'&&f.k!='boom'&&f.k!='combo');PF.splice(Math.max(0,i),1)}
-  try{if(k=='combo'){
-      // 三連斬拆成三段：第 n 段只播第 n 刀（從那一刀出手前一點播到下一刀開始前）
-      const ac=PM[k].act||{},HT=(ac.hits&&ac.hits.length>=3?ac.hits.map(h=>h.t):[.06,.4,.74]),n_=Math.min(n||0,HT.length-1);
-      const f=PX.m.createAct(PM[k],{x:W/PS/2,y:(y+DEP)/PS});f.k=k;f.dir=dir<0?-1:1;
-      const t0=Math.max(0,HT[n_]-.1);f.tm=t0;f.stop=n_+1<HT.length?HT[n_+1]-.1:HT[n_]+.5;
-      const ps=ac.poses||[],w0=ps.length?Math.min(0,...ps.map(p=>p[0])):0;for(let t=w0;t<t0;t+=1/60)f.update(1/60);   // 負數部分是出手前的準備動作，一起跳過
+function pfx(k,x,y,dir,n){if(!PX||!PM[k])return;if(PF.length>=6){const i=PF.findIndex(f=>f.k!='quake'&&f.k!='boom'&&!f.act);PF.splice(Math.max(0,i),1)}
+  try{if(ACT[k]){
+      // 三段連斬各用一個招式：sword-slash → double-slash → heavy-cleave。跳過出手前的準備動作，只畫劍痕
+      const f=PX.m.createAct(PM[k],{x:W/PS/2,y:(y+DEP)/PS});f.k=k;f.act=1;f.dir=dir<0?-1:1;
+      const ps=(PM[k].act&&PM[k].act.poses)||[],w0=ps.length?Math.min(0,...ps.map(p=>p[0])):0;
+      for(let t=w0;t<0;t+=1/60)f.update(1/60);
       PF.push(f);return}
     const f=PX.m.createFx(PM[k],{x:(x-cam)/PS,y:(y+DEP)/PS,flip:dir<0});f.at=cam;f.k=k;PF.push(f)}catch(e){pxMsg(k+' 錯誤：'+e.message)}}
 function drawPF(){if(!PX||!PF.length)return;
-  try{PF.forEach(f=>{if(f.k=='combo'){if(f.tm>=f.stop)f.dead=1;f.tm+=1/60}f.update(1/60);f.age=(f.age||0)+1/60});PF=PF.filter(f=>!f.dead&&(f.done?!f.done():f.age<1.5));g.imageSmoothingEnabled=false;
+  try{PF.forEach(f=>{f.update(1/60);f.age=(f.age||0)+1/60});PF=PF.filter(f=>f.done?!f.done():f.age<1.5);g.imageSmoothingEnabled=false;
     PF.forEach(f=>{PX.m.clearFrame(PX.frame);
-      if(f.k=='combo'){f.draw(PX.frame,{body:false,target:false});PX.m.composite(PX.frame,PX.img.data,null);pg.putImageData(PX.img,0,0);
+      if(f.act){f.draw(PX.frame,{body:false,target:false});PX.m.composite(PX.frame,PX.img.data,null);pg.putImageData(PX.img,0,0);
         g.save();g.translate(Math.round(P.x-cam),0);g.scale(f.dir,1);g.drawImage(pc,-W/2,0,W,H);g.restore();return}
       f.draw(PX.frame);
       PX.m.composite(PX.frame,PX.img.data,null);pg.putImageData(PX.img,0,0);g.drawImage(pc,Math.round(f.at-cam),0,W,H)})}
@@ -184,7 +183,7 @@ function step(){
   if(P.at==0&&P.cbt>0&&--P.cbt==0)P.cb=0;
   if(P.buf>0){P.buf--;
     if(!P.g&&!P.stun&&P.sp>=8&&(P.at==0||(P.at>=11&&P.cb<3))){
-      P.cb=P.cb%3+1;pfx('combo',P.x,GY,ax||P.f,P.cb-1);P.at=1;P.buf=0;P.cbt=0;swing++;P.sp-=P.cb==3?5:2;if(ax)P.f=ax}}
+      P.cb=P.cb%3+1;pfx(['slash','double','cleave'][P.cb-1],P.x,GY,ax||P.f);P.at=1;P.buf=0;P.cbt=0;swing++;P.sp-=P.cb==3?5:2;if(ax)P.f=ax}}
   P.atk=P.at==0?0:Math.max(1,15-Math.round(P.at*(P.cb==3?1:1.5)));
   if(!P.g&&!P.at&&P.stun==0)P.sp=Math.min(100,P.sp+.45);
   if(P.pf>0)P.pf--;
