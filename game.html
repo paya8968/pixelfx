@@ -53,6 +53,7 @@ const PLIST={slash:'melee/sword-slash',cleave:'melee/heavy-cleave',crit:'impacts
 let PD='./pixelfx/';
 import(PD+'core/index.js').catch(()=>import((PD='./src/')+'core/index.js')).then(m=>{PX={m,frame:m.createFrame(pc.width,pc.height),img:new ImageData(pc.width,pc.height)};
   for(const k in PLIST)import(PD+'fx/'+PLIST[k]+'.js').then(x=>{PM[k]=x;pxMsg('✓'+k)}).catch(e=>pxMsg('✗'+PLIST[k]));
+  import(PD+'fx/projectiles/arrow.js').then(x=>{AW={fx:m.createFx(x,{x:112,y:48}),frame:m.createFrame(224,96),img:new ImageData(224,96)};pxMsg('✓arrow')}).catch(e=>pxMsg('✗arrow'));
   import(PD+'fx/weather/rain.js').then(x=>{RN={fx:m.createFx(x,{x:160,y:160}),frame:m.createFrame(320,180),img:new ImageData(320,180)};pxMsg('✓rain')}).catch(e=>pxMsg('✗rain '+e.message))}).catch(e=>pxMsg('pixelfx 未載入：'+e.message));
 function pxMsg(t){const el=document.getElementById('pxs');el.textContent+=t+'　'}
 let RN=null,rt=0;const rc=document.createElement('canvas');rc.width=320;rc.height=180;const rg=rc.getContext('2d');
@@ -60,6 +61,14 @@ function drawRain(){if(!RN)return;
   try{if(rt++%2==0){RN.fx.update(1/30);PX.m.clearFrame(RN.frame);RN.fx.draw(RN.frame);PX.m.composite(RN.frame,RN.img.data,null);rg.putImageData(RN.img,0,0)}
     g.imageSmoothingEnabled=false;g.globalAlpha=.6;g.drawImage(rc,0,0,W,H);g.globalAlpha=1}
   catch(e){pxMsg('雨天錯誤：'+e.message);RN=null}}
+// 弓兵的箭：pixelfx projectiles/arrow（原地循環的飛行動畫），所有箭共用同一張
+let AW=null;const ac=document.createElement('canvas');ac.width=224;ac.height=96;const ag=ac.getContext('2d');
+function renderArrow(){if(!AW||!AR.length)return;
+  try{AW.fx.update(1/60);PX.m.clearFrame(AW.frame);AW.fx.draw(AW.frame);PX.m.composite(AW.frame,AW.img.data,null);ag.putImageData(AW.img,0,0);
+    if(!AW.box){const d=AW.img.data;let x2=0,y1=96,y2=0;
+      for(let i=3;i<d.length;i+=4)if(d[i]>200){const x=(i>>2)%224,y=(i>>2)/224|0;x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y)}
+      if(x2)AW.box={x:x2,y:(y1+y2)/2}}}
+  catch(e){pxMsg('箭矢錯誤：'+e.message);AW=null}}
 function pfx(k,x,y,dir){if(!PX||!PM[k])return;if(PF.length>=4){const i=PF.findIndex(f=>f.k!='quake'&&f.k!='boom');PF.splice(Math.max(0,i),1)}
   try{const f=PX.m.createFx(PM[k],{x:(x-cam)/PS,y:(y+DEP)/PS,flip:dir<0});f.at=cam;f.k=k;PF.push(f)}catch(e){pxMsg(k+' 錯誤：'+e.message)}}
 function drawPF(){if(!PX||!PF.length)return;
@@ -343,7 +352,8 @@ function draw(){
   drawRain();
   A.forEach(o=>o.fn());
   g.save();g.translate(0,DEP);
-  AR.forEach(a=>{if(IM.arrow){g.save();g.translate(a.x-cam,a.y);g.scale(Math.sign(a.vx),1);g.drawImage(IM.arrow,-IM.arrow.width/2,-IM.arrow.height/2);g.restore()}else{g.fillStyle='#14202a';g.fillRect(a.x-cam-10,a.y-1,20,3)}});
+  renderArrow();
+  AR.forEach(a=>{if(!IM.arrow&&AW&&AW.box){g.save();g.translate(a.x-cam,a.y);g.scale(Math.sign(a.vx)*.75,.75);g.imageSmoothingEnabled=false;g.drawImage(ac,18-AW.box.x,-AW.box.y);g.restore()}else if(IM.arrow){g.save();g.translate(a.x-cam,a.y);g.scale(Math.sign(a.vx),1);g.drawImage(IM.arrow,-IM.arrow.width/2,-IM.arrow.height/2);g.restore()}else{g.fillStyle='#14202a';g.fillRect(a.x-cam-10,a.y-1,20,3)}});
   if(skillT>6){g.strokeStyle='rgba(255,255,255,'+skillT/26+')';g.lineWidth=6;g.beginPath();g.ellipse(P.x+P.f*140-cam,GY-40,190,50,0,0,7);g.stroke()}
   if(spin>0){for(let j=0;j<3;j++){const a=tick*.5+j*2.1,x=P.x-cam,y=P.y-34;line(x+Math.cos(a)*30,y+Math.sin(a)*14,x+Math.cos(a)*100,y+Math.sin(a)*44)}}
   if(P.g>0){const a0=P.f>0?-1.1:Math.PI-1.1;g.strokeStyle=P.g<=12?'#ffffff':'#8fc4e8';g.lineWidth=P.g<=12?7:4;g.beginPath();g.arc(P.x-cam+P.f*18,P.y-34,32,a0,a0+2.2);g.stroke()}
