@@ -75,21 +75,18 @@ let PD='./pixelfx/';
 import(PD+'core/index.js').catch(()=>import((PD='./src/')+'core/index.js')).then(m=>{PX={m,frame:m.createFrame(pc.width,pc.height),img:new ImageData(pc.width,pc.height)};
   for(const k in PLIST)import(PD+'fx/'+PLIST[k]+'.js').then(x=>{PM[k]=x;pxMsg('✓'+k)}).catch(e=>pxMsg('✗'+PLIST[k]));
   import(PD+'fx/projectiles/arrow.js').then(x=>{AW={fx:m.createFx(x,{x:112,y:48}),frame:m.createFrame(224,96),img:new ImageData(224,96)};pxMsg('✓arrow')}).catch(e=>pxMsg('✗arrow'));
-  import(PD+'fx/weather/rain.js').then(x=>{RN={fx:m.createFx(x,{x:160,y:160}),frame:m.createFrame(320,180),img:new ImageData(320,180)};pxMsg('✓rain')}).catch(e=>pxMsg('✗rain '+e.message))}).catch(e=>pxMsg('pixelfx 未載入：'+e.message));
+  import(PD+'fx/weather/rain.js').then(x=>{RN={fx:[0,1].map(()=>m.createFx(x,{x:160,y:160})),frame:m.createFrame(320,180),img:new ImageData(320,180),idx:[null,null]};for(let i=0;i<40;i++)RN.fx[1].update(1/30);pxMsg('✓rain')}).catch(e=>pxMsg('✗rain '+e.message))}).catch(e=>pxMsg('pixelfx 未載入：'+e.message));
 function pxMsg(t){const el=document.getElementById('pxs');el.textContent+=t+'　'}
-let RN=null,rt=0;const rc=document.createElement('canvas');rc.width=320;rc.height=180;const rg=rc.getContext('2d');
+// 雨：兩片「接力」，各寬一個畫面、固定在世界座標。鏡頭往前時，已完全看不到的那片被卸載並接到最前面
+let RN=null,rt=0;const RC=[0,1].map(()=>{const c=document.createElement('canvas');c.width=320;c.height=180;return c}),RG=RC.map(c=>c.getContext('2d'));
 function drawRain(){if(!RN)return;
-  try{if(rt++%2==0){RN.fx.update(1/30);PX.m.clearFrame(RN.frame);RN.fx.draw(RN.frame);PX.m.composite(RN.frame,RN.img.data,null);rg.putImageData(RN.img,0,0)}
-    g.imageSmoothingEnabled=false;g.globalAlpha=.6;g.drawImage(rc,0,0,W,H);g.globalAlpha=1}
+  try{const n0=Math.floor(cam/W),need=[n0,n0+1];
+    RN.idx=RN.idx.map(i=>need.includes(i)?i:null);
+    need.forEach(n=>{if(!RN.idx.includes(n))RN.idx[RN.idx.indexOf(null)]=n});
+    const k=rt++%2;RN.fx[k].update(1/30);PX.m.clearFrame(RN.frame);RN.fx[k].draw(RN.frame);PX.m.composite(RN.frame,RN.img.data,null);RG[k].putImageData(RN.img,0,0);
+    g.imageSmoothingEnabled=false;g.globalAlpha=.6;
+    RN.idx.forEach((n,j)=>{if(n!==null)g.drawImage(RC[j],Math.round(n*W-cam),0,W,H)});g.globalAlpha=1}
   catch(e){pxMsg('雨天錯誤：'+e.message);RN=null}}
-// 弓兵的箭：pixelfx projectiles/arrow（原地循環的飛行動畫），所有箭共用同一張
-const ACT={slash:1,double:1,cleave:1};let AW=null;const ac=document.createElement('canvas');ac.width=224;ac.height=96;const ag=ac.getContext('2d');
-function renderArrow(){if(!AW||!AR.length)return;
-  try{AW.fx.update(1/60);PX.m.clearFrame(AW.frame);AW.fx.draw(AW.frame);PX.m.composite(AW.frame,AW.img.data,null);ag.putImageData(AW.img,0,0);
-    if(!AW.box){const d=AW.img.data;let x2=0,y1=96,y2=0;
-      for(let i=3;i<d.length;i+=4)if(d[i]>200){const x=(i>>2)%224,y=(i>>2)/224|0;x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y)}
-      if(x2)AW.box={x:x2,y:(y1+y2)/2}}}
-  catch(e){pxMsg('箭矢錯誤：'+e.message);AW=null}}
 function pfx(k,x,y,dir,n){if(!PX||!PM[k])return;if(PF.length>=6){const i=PF.findIndex(f=>f.k!='quake'&&f.k!='boom'&&!f.act);PF.splice(Math.max(0,i),1)}
   try{if(ACT[k]){
       // 三段連斬各用一個招式：sword-slash → double-slash → heavy-cleave。跳過出手前的準備動作，只畫劍痕
@@ -142,7 +139,7 @@ document.getElementById('ba').onpointerdown=e=>{e.preventDefault();konami('KeyB'
 document.getElementById('bu').onpointerdown=e=>{e.preventDefault();press('KeyU')};
 document.getElementById('bs').onpointerdown=e=>{e.preventDefault();press('KeyL')};
 
-function ko(e){if(e.boss)pfx('boom',e.x,GY,1);sc+=e.boss?500:20;kos++;if(!spin)mu=Math.min(100,mu+4)}
+function ko(e){sc+=e.boss?500:20;kos++;if(!spin)mu=Math.min(100,mu+4)}
 function sweep(){for(let i=E.length-1;i>=0;i--)if(E[i].hp<=0){ko(E[i]);E.splice(i,1)}}
 function fx(x,y,r,t){FX.push({x,y,r,t,m:t})}
 // 格擋震波：震開兩側敵人；彈反範圍更大並造成暈眩
