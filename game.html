@@ -87,6 +87,14 @@ function drawRain(){if(!RN)return;
     g.imageSmoothingEnabled=false;g.globalAlpha=.6;
     RN.idx.forEach((n,j)=>{if(n!==null)g.drawImage(RC[j],Math.round(n*W-cam),0,W,H)});g.globalAlpha=1}
   catch(e){pxMsg('雨天錯誤：'+e.message);RN=null}}
+// 弓兵的箭：pixelfx projectiles/arrow（原地循環的飛行動畫），所有箭共用同一張
+const ACT={slash:1,double:1,cleave:1};let AW=null;const ac=document.createElement('canvas');ac.width=224;ac.height=96;const ag=ac.getContext('2d');
+function renderArrow(){if(!AW||!AR.length)return;
+  try{AW.fx.update(1/60);PX.m.clearFrame(AW.frame);AW.fx.draw(AW.frame);PX.m.composite(AW.frame,AW.img.data,null);ag.putImageData(AW.img,0,0);
+    if(!AW.box){const d=AW.img.data;let x2=0,y1=96,y2=0;
+      for(let i=3;i<d.length;i+=4)if(d[i]>200){const x=(i>>2)%224,y=(i>>2)/224|0;x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y)}
+      if(x2)AW.box={x:x2,y:(y1+y2)/2}}}
+  catch(e){pxMsg('箭矢錯誤：'+e.message);AW=null}}
 function pfx(k,x,y,dir,n){if(!PX||!PM[k])return;if(PF.length>=6){const i=PF.findIndex(f=>f.k!='quake'&&f.k!='boom'&&!f.act);PF.splice(Math.max(0,i),1)}
   try{if(ACT[k]){
       // 三段連斬各用一個招式：sword-slash → double-slash → heavy-cleave。跳過出手前的準備動作，只畫劍痕
@@ -434,7 +442,7 @@ if(MOB){addEventListener('pointerup',e=>{if(e.target.tagName!='INPUT'&&!DEV.free
   addEventListener('contextmenu',e=>e.preventDefault())}
 function loop(t){requestAnimationFrame(loop);if(t-last<15)return;last=t;
   if(portrait()){T.l=T.r=T.g=0;return}
-  if(document.body.dataset.st!=st){document.body.dataset.st=st;if(st!='play')T.l=T.r=T.g=0}step();g.save();if(shk>.5){g.translate((Math.random()-.5)*shk,(Math.random()-.5)*shk);shk*=.8}draw();g.restore();
+  if(document.body.dataset.st!=st){document.body.dataset.st=st;if(st!='play')T.l=T.r=T.g=0}step();g.setTransform(1,0,0,1,0,0);g.save();if(shk>.5){g.translate((Math.random()-.5)*shk,(Math.random()-.5)*shk);shk*=.8}try{draw()}catch(e){if(g.reset)g.reset();g.setTransform(1,0,0,1,0,0);g.fillStyle='#b3261e';g.font='22px sans-serif';g.fillText('繪圖錯誤：'+e.message,20,40);return}g.restore();
   if(st!=pst){pst=st;const over=st=='dead'||st=='win';$('end').hidden=!over;
     if(over){submitted=0;$('row').hidden=false;$('lbm').textContent='';$('nm').value=localStorage.getItem('nm')||'';loadLB()}}}
 // ===== 開發者模式：↑↑↓↓←→←→ B A（手機：在畫面上依序滑動，再按「劍」「跳」）=====
