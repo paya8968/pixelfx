@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>風塵三俠</title>
+<meta name="claude:search" content="以唐代傳奇《虯髯客傳》為題材的 2D 橫向卷軸動作小遊戲。玩家扮演李靖，帶著紅拂穿過隋末亂世，在旅店遇見虯髯客，最後在太原見到李世民。水墨風格，鍵盤或觸控操作，類似橫向卷軸平台動作遊戲。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#dfe5e8;--ink:#1d2a33;--btn:#f4f6f6;--line:#9aa8b0;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10171c;--ink:#dfe6ea;--btn:#1b262d;--line:#3b4b55}}
+:root[data-theme="dark"]{--bg:#10171c;--ink:#dfe6ea;--btn:#1b262d;--line:#3b4b55}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;display:flex;flex-direction:column;align-items:center;padding:12px}
+canvas{width:100%;max-width:960px;height:auto;border:1px solid var(--line);touch-action:none;display:block}
+.pad{display:flex;gap:6px;margin-top:10px;width:100%;max-width:960px;justify-content:space-between}
+.pad div{display:flex;gap:6px}.pad button{min-width:44px;padding:0 6px}
+button{font:inherit;font-size:20px;min-width:64px;height:54px;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:6px;touch-action:none;user-select:none}
+button:focus-visible{outline:3px solid #b3261e;outline-offset:2px}
+[hidden]{display:none!important}#end{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap;max-width:960px;width:100%}input{font:inherit;font-size:20px;height:54px;width:9em;padding:0 10px;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:6px}ol{max-width:960px;width:100%;margin:6px 0 0;padding-left:1.6em}
+button.img{background-color:transparent;background-size:contain;background-repeat:no-repeat;background-position:center;image-rendering:pixelated;border:0;font-size:0}button.img:active{filter:brightness(.8)}
+p{margin:10px 0 0;font-size:14px;max-width:960px;opacity:.8}
+</style>
+</head>
+<body>
+<canvas id="c" width="960" height="540" aria-label="風塵三俠 遊戲畫面"></canvas>
+<div class="pad"><div><button id="bl">◀</button><button id="br">▶</button></div><div><button id="bj">跳</button><button id="ba">劍</button><button id="bg">守</button><button id="bs">髯</button><button id="bu">破</button></div></div>
+<div id="end" hidden><span id="row"><input id="nm" maxlength="12" placeholder="你的暱稱"> <button id="go">送出成績</button></span><button id="again">再玩一次</button><span id="lbm"></span></div>
+<p>鍵盤：← → 移動　Space 跳　J 連按三段斬　U 李靖無雙「破陣」（藍條集滿）　S／↓ 格擋震開敵人（剛舉盾被打＝彈反震暈）　L 虯髯客出手（遇到他之後）　對話按 Space／點畫面</p>
+<h3 style="margin:14px 0 0">排行榜</h3><ol id="lb"></ol>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+const W=960,H=540,GY=450,L=5600,INN=3980,GATE=5420;
+const FONT='"Noto Serif TC","Songti TC","PMingLiU",serif';
+const K={},T={l:0,r:0,g:0};
+let PF=[],mu=50,spin=0,kos=0,qa=0,qt=0,hs=0,shk=0,FX=[],cn=0,cnt=0,AR=[],skillCD=0,skillT=0,pst='',submitted=0;
+let st='title',P,E,C,cam=0,sc=0,coins=0,lines=[],li=0,onEnd=null,banner='',bt=0,zone=-1,met=0,swing=0,hx=0,qx=INN,tick=0;
+const ZONES=[[0,'長安・楊素府'],[1800,'風塵道中'],[3500,'靈石旅店'],[4650,'太原']];
+const COL={li:'#2f4858',hong:'#b3261e',qiu:'#5b3a24',sol:'#6a6f48',shi:'#c9a227',arc:'#7a4a3a'};
+// ===== 像素美術：把 PNG 放進 assets/，符合下面尺寸即自動套用；沒有檔案就用向量小人 =====
+// w,h = 單格大小；n = 橫向影格數（第0格站立、中間為走路循環、最後一格為攻擊；n=1 只有單張）。腳底對齊格子底部中央，圖片預設朝右。
+const SPRITES={li:{src:'assets/li.png',w:48,h:64,n:4},hong:{src:'assets/hong.png',w:48,h:64,n:4},qiu:{src:'assets/qiu.png',w:48,h:64,n:4},sol:{src:'assets/sol.png',w:48,h:64,n:4},arc:{src:'assets/arc.png',w:48,h:64,n:4},shi:{src:'assets/shi.png',w:48,h:64,n:1}};
+for(const k in SPRITES){const s=SPRITES[k];s.img=new Image();s.img.onload=()=>s.ok=1;s.img.src=s.src}
+// ===== 場景與介面美術：assets/ 裡有對應檔名就自動取代，沒有就用向量版（詳見 assets/README.txt） =====
+const ART=['sky','sun','bg1','bg2','bg3','tree','inn','gate','ground','coin','arrow','heart','heart_empty','dialog','title','dead','win'];
+const IM={};ART.forEach(n=>{const i=new Image();i.onload=()=>IM[n]=i;i.src='assets/'+n+'.png'});
+function tile(im,f,y){const w=im.width,o=-((cam*f)%w);for(let x=o;x<W;x+=w)g.drawImage(im,Math.round(x),y)}
+[['bl','btn_left'],['br','btn_right'],['bj','btn_jump'],['ba','btn_attack'],['bs','btn_skill'],['bg','btn_guard']].forEach(([id,n])=>{
+  const i=new Image();i.onload=()=>{const b=document.getElementById(id);b.style.backgroundImage='url(assets/'+n+'.png)';b.textContent='';b.classList.add('img')};i.src='assets/'+n+'.png'});
+
+// ===== pixelfx 特效（https://github.com/patch-gg/pixelfx，MIT）。把它的 src 資料夾複製過來並改名 pixelfx；沒放也能玩 =====
+let PX=null;const PM={},PS=2,pc=document.createElement('canvas');pc.width=W/PS;pc.height=H/PS;const pg=pc.getContext('2d');
+const PLIST={slash:'melee/sword-slash',cleave:'melee/heavy-cleave',crit:'impacts/critical-hit',nova:'ice/frost-nova',boom:'explosions/big-explosion'};
+let PD='./pixelfx/';
+import(PD+'core/index.js').catch(()=>import((PD='./src/')+'core/index.js')).then(m=>{PX={m,frame:m.createFrame(pc.width,pc.height),img:new ImageData(pc.width,pc.height)};
+  for(const k in PLIST)import(PD+'fx/'+PLIST[k]+'.js').then(x=>PM[k]=x).catch(e=>console.warn('pixelfx 缺少',PLIST[k],e))}).catch(e=>console.warn('pixelfx 未載入',e));
+function pfx(k,x,y,dir){if(!PX||!PM[k])return;if(PF.length>=6)PF.shift();
+  try{PF.push(PX.m.createFx(PM[k],{x:(x-cam)/PS,y:y/PS,flip:dir<0}))}catch(e){console.warn(e)}}
+function drawPF(){if(!PX||!PF.length)return;
+  try{PF.forEach(f=>f.update(1/60));PF=PF.filter(f=>!f.done());PX.m.clearFrame(PX.frame);
+    PF.forEach(f=>{f.draw(PX.frame,'back');f.draw(PX.frame,'front')});
+    PX.m.composite(PX.frame,PX.img.data,null);pg.putImageData(PX.img,0,0);g.imageSmoothingEnabled=false;g.drawImage(pc,0,0,W,H)}
+  catch(e){console.warn(e);PF=[]}}
+function init(){
+  PF=[];
+  P={x:100,y:GY,vx:0,vy:0,hp:4,max:4,f:1,atk:0,at:0,g:0,gcd:0,stun:0,sp:100,pf:0,inv:0,gr:1,buf:0,cb:0,cbt:0};hs=0;shk=0;FX=[];cn=0;cnt=0;mu=50;spin=0;kos=0;qa=0;qt=0;
+  cam=0;sc=0;coins=0;met=0;zone=-1;hx=60;qx=INN;
+  E=[];for(let x=550,i=0;x<5000;x+=40+(i*37%30),i++){const z=x<1800?0:x<3500?1:2;E.push({x,hp:z?2:1,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:i*7%60,aw:0,t:i*9,gap:55+i%6*11,ar:z>0&&i%11==0,cd:60+i*13%90,v:1.2+z*.25+i%3*.15})}
+  E.push({x:5150,hp:24,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:0,aw:0,t:0,boss:1,v:2.1,cd:0});
+  AR=[];skillCD=0;skillT=0;
+  C=[];for(let x=400;x<5200;x+=330)C.push({x:x+(x*7%90),y:GY-40-(x%3)*30,got:0});
+}
+init();
+
+function say(a,cb){lines=a;li=0;onEnd=cb;st='dialog'}
+function adv(){li++;if(li>=lines.length){st='play';onEnd&&onEnd()}}
+function press(c){
+  if(st=='title'||st=='dead'||st=='win'){if(c=='Space'||c=='Enter'){const t=st=='title';init();st='play';if(t)say([['戰鬥提示','敵人蓄力時頭上會出現「!」，那一瞬間跳開，或舉盾（S／↓／守鈕）。'],['戰鬥提示','連按劍橫掃敵群。藍條滿了按 U／破 施放李靖的無雙技。格擋會震開兩側敵人；剛舉盾就被打中＝彈反，大範圍震暈。']])}return}
+  if(st=='dialog'){if(c=='Space'||c=='Enter')adv();return}
+  if(st!='play')return;
+  if((c=='Space'||c=='ArrowUp'||c=='KeyW')&&P.gr&&!P.stun&&!P.g){P.vy=-13.5;P.at=0;P.buf=0}
+  if((c=='KeyJ'||c=='KeyZ'||c=='KeyK'))P.buf=14;
+  if((c=='KeyU'||c=='KeyC')&&mu>=100&&!P.stun){mu=0;spin=50;pfx('boom',P.x,GY,P.f);P.at=0;P.buf=0}
+  if((c=='KeyL'||c=='KeyX')&&met>=1&&skillCD<=0){skillCD=300;skillT=26;pfx('cleave',P.x+P.f*140,GY,P.f)}
+}
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+  if(!K[e.code])press(e.code);K[e.code]=1;
+});
+addEventListener('keyup',e=>K[e.code]=0);
+cv.onpointerdown=()=>{if(st=='title'||st=='dialog')press('Enter')};
+[['bl','l'],['br','r'],['bg','g']].forEach(([id,k])=>{const b=document.getElementById(id);
+  b.onpointerdown=e=>{T[k]=1;e.preventDefault()};
+  b.onpointerup=b.onpointerleave=b.onpointercancel=()=>T[k]=0});
+document.getElementById('bj').onpointerdown=e=>{e.preventDefault();press('Space')};
+document.getElementById('ba').onpointerdown=e=>{e.preventDefault();press('KeyJ')};
+document.getElementById('bu').onpointerdown=e=>{e.preventDefault();press('KeyU')};
+document.getElementById('bs').onpointerdown=e=>{e.preventDefault();press('KeyL')};
+
+function ko(e){if(e.boss)pfx('boom',e.x,GY,1);sc+=e.boss?500:20;kos++;if(!spin)mu=Math.min(100,mu+4)}
+function sweep(){for(let i=E.length-1;i>=0;i--)if(E[i].hp<=0){ko(E[i]);E.splice(i,1)}}
+function fx(x,y,r,t){FX.push({x,y,r,t,m:t})}
+// 格擋震波：震開兩側敵人；彈反範圍更大並造成暈眩
+function burst(big){
+  if(big)pfx('nova',P.x,GY,P.f);
+  const R=big?200:120;
+  E.forEach(e=>{const d=e.x-P.x;if(Math.abs(d)>R)return;
+    e.kb=(Math.sign(d)||P.f)*(big?(e.boss?10:18):(e.boss?4:9));
+    if(big){e.s=4;e.st=e.boss?50:70;e.open=1;e.aw=0}
+    else if(!e.boss){e.s=4;e.st=Math.max(e.st,18);e.aw=0}});
+  fx(P.x,P.y-36,R,big?18:10);hs=big?9:4;shk=big?12:5;
+}
+function hurt(n,fx_,cost){
+  if(P.inv>0)return -1;
+  if(P.g>0){P.f=Math.sign(fx_-P.x)||P.f;
+    if(P.g<=12){P.inv=30;P.sp=Math.min(100,P.sp+35);P.pf=34;burst(1);return 2}
+    P.sp-=cost;P.x-=P.f*8;P.inv=18;burst(0);
+    if(P.sp<=0){P.sp=0;P.stun=50;P.g=0;P.gcd=30}
+    return 1}
+  P.hp-=n;P.inv=60;P.stun=14;P.vy=-5;P.at=0;P.buf=0;P.cb=0;cn=0;hs=5;shk=8;P.x+=Math.sign(P.x-fx_||1)*28;
+  if(P.hp<=0)st='dead';
+  return 0}
+function step(){
+  tick++;
+  if(st!='play')return;
+  if(hs>0){hs--;return}
+  if(cnt>0&&--cnt==0)cn=0;
+  FX=FX.filter(f=>--f.t>0);
+  const ax=((K.ArrowRight||K.KeyD||T.r)?1:0)-((K.ArrowLeft||K.KeyA||T.l)?1:0);
+  const gk=K.KeyS||K.ArrowDown||K.KeyI||T.g;
+  // 格擋：按住舉盾（只擋正面）；剛舉起的 10 幀內被打中＝彈反。放開後有短暫硬直，不能連點
+  if(P.stun>0){P.stun--;P.g=0}
+  else if(gk&&P.sp>0&&P.gcd<=0&&P.gr){P.g++;P.at=0;P.buf=0;P.cb=0}
+  else{if(P.g>0)P.gcd=10;P.g=0}
+  if(P.gcd>0&&P.g==0)P.gcd--;
+  // 三段連斬：可預先輸入；命中判定後可接下一段；格擋與跳躍可隨時取消
+  if(P.at>0&&++P.at>(P.cb==3?32:22)){P.at=0;P.cbt=18}
+  if(P.at==0&&P.cbt>0&&--P.cbt==0)P.cb=0;
+  if(P.buf>0){P.buf--;
+    if(!P.g&&!P.stun&&P.sp>=8&&(P.at==0||(P.at>=11&&P.cb<3))){
+      P.cb=P.cb%3+1;pfx(P.cb==3?'cleave':'slash',P.x,GY,ax||P.f);P.at=1;P.buf=0;P.cbt=0;swing++;P.sp-=P.cb==3?5:2;if(ax)P.f=ax}}
+  P.atk=P.at==0?0:Math.max(1,15-Math.round(P.at*(P.cb==3?1:1.5)));
+  if(!P.g&&!P.at&&P.stun==0)P.sp=Math.min(100,P.sp+.45);
+  if(P.pf>0)P.pf--;
+  const spd=P.stun?0:P.g?.35:P.at?.3:1;
+  P.vx=ax*4.2*spd;if(ax&&!P.g&&!P.at&&!P.stun)P.f=ax;
+  P.x=Math.max(20,Math.min(L-20,P.x+P.vx));
+  if(P.at>0&&P.at<7)P.x=Math.min(L-20,Math.max(20,P.x+P.f*(P.cb==3?5:2.5)));
+  P.vy+=0.7;P.y+=P.vy;
+  if(P.y>=GY){P.y=GY;P.vy=0;P.gr=1}else P.gr=0;
+  if(P.inv>0)P.inv--;
+  const fin=P.cb==3,swung=fin?P.at>=8&&P.at<=13:P.at>=5&&P.at<=9;
+  // enemies：接近 → 蓄力(頭上 !) → 突刺 → 收招(破綻)；沒有碰撞傷害，只有突刺判定會傷人
+  let busy=E.filter(e=>e.s==1||e.s==2).length;
+  for(let i=E.length-1;i>=0;i--){
+    const e=E[i],d=P.x-e.x,ad=Math.abs(d),face=Math.sign(d)||1;
+    e.x+=e.kb;e.kb*=.8;
+    if(e.s==4){if(--e.st<=0){e.s=0;e.open=0}}
+    else if(e.ar){
+      if(ad<520){e.d=face;
+        if(e.aw>0){if(--e.aw==0)AR.push({x:e.x,y:GY-38,vx:e.d*5.5})}
+        else{if(ad<260)e.x-=e.d*e.v*.8;else if(ad>340)e.x+=e.d*e.v*.6;if(--e.cd<=0){e.cd=110;e.aw=18}}}
+      else e.x+=Math.sin(tick/60+e.t)*.6;
+    }else if(e.s==1){e.d=face;if(--e.st<=0){e.s=2;e.st=8;e.hit=0}}
+    else if(e.s==2){e.x+=e.d*3;
+      if(!e.hit&&Math.sign(P.x-e.x)==e.d&&Math.abs(P.x-e.x)<(e.boss?100:e.gap+12)&&P.y>GY-90){
+        e.hit=1;const r=hurt(e.boss?2:1,e.x,e.boss?40:28);if(r==2){e.s=4;e.st=75;e.kb=-e.d*4}}
+      if(e.s==2&&--e.st<=0){e.s=3;e.st=e.boss?26:32}}
+    else if(e.s==3){if(--e.st<=0){e.s=0;e.cdn=16}}
+    else{
+      if(ad<420){e.d=face;if(ad>(e.boss?90:e.gap))e.x+=e.d*e.v;else if(e.cdn<=0&&(e.boss||busy<2)){busy++;e.s=1;e.n++;e.st=20+(e.n%3==2?16:0)+(e.boss?4:0)}}
+      else e.x+=Math.sin(tick/60+e.t)*.6;
+      if(e.cdn>0)e.cdn--;
+    }
+    // 玩家命中：一般攻擊可打斷小兵；守城將蓄力時只有第三段能打斷
+    if(swung&&e.sw!=swing&&Math.abs(e.x-(P.x+P.f*(fin?60:55)))<(fin?150:85)&&P.y>GY-90){
+      e.sw=swing;const crit=e.s==3||(e.s==4&&e.open);e.hp-=(fin?2:1)+(crit?1:0);
+      if(!e.boss||e.s!=1||fin){if(!(e.s==4&&e.open))e.open=0;e.st=Math.max(e.s==4?e.st:0,fin?34:22);e.s=4;e.kb=P.f*(fin?14:3);e.aw=0}else e.kb=P.f;
+      fx(e.x,GY-40,fin?46:26,9);if(fin&&hs<6)pfx('crit',e.x,GY,P.f);hs=Math.max(hs,fin?6:2);shk=fin?9:3;cn++;cnt=100;
+      if(e.hp<=0){E.splice(i,1);ko(e);continue}
+    }
+  }
+  // coins
+  C.forEach(c=>{if(!c.got&&Math.abs(P.x-c.x)<30&&Math.abs(P.y-40-c.y)<50){
+    c.got=1;sc+=10;coins++;if(coins%8==0&&P.hp<P.max)P.hp++}});
+  // arrows：可格擋；完美格擋會把箭彈回去傷敵
+  AR=AR.filter(a=>{a.x+=a.vx;
+    if(Math.abs(a.x-P.x)>900)return 0;
+    if(a.fr){const t=E.find(e=>Math.abs(a.x-e.x)<26);if(t){t.hp-=2;if(t.s!=1){t.s=4;t.st=20}return 0}return 1}
+    if(swung&&Math.abs(a.x-(P.x+P.f*42))<40){sc+=5;return 0}
+    if(Math.abs(a.x-P.x)<14&&P.y>GY-40){const r=hurt(1,a.x,15);if(r==2){a.vx*=-1.3;a.fr=1;return 1}if(r!=-1)return 0}
+    return 1});
+  for(let i=E.length-1;i>=0;i--)if(E[i].hp<=0){ko(E[i]);E.splice(i,1)}
+  // 虯髯客出手：衝到前方橫掃，傷害範圍內所有敵人並擊落箭矢
+  if(skillCD>0)skillCD--;
+  if(skillT>0){skillT--;
+    if(skillT==14){const cx=P.x+P.f*140;
+      E.forEach(e=>{if(Math.abs(e.x-cx)<190){e.hp-=e.boss?3:4;e.kb=P.f*16;e.s=4;e.st=30;e.aw=0}});
+      for(let i=E.length-1;i>=0;i--)if(E[i].hp<=0){ko(E[i]);E.splice(i,1)}
+      AR=AR.filter(a=>Math.abs(a.x-cx)>190)}}
+  // followers
+  hx+=(P.x-P.f*55-hx)*.08;
+  if(met>=1){
+    if(qa>0)qa--;if(qt>0)qt--;
+    let t=null;E.forEach(e=>{if(!e.boss&&Math.abs(e.x-P.x)<340&&(!t||Math.abs(e.x-qx)<Math.abs(t.x-qx)))t=e});
+    const goal=skillT>0?P.x+P.f*130:t?t.x-(Math.sign(t.x-qx)||1)*45:P.x-P.f*105;
+    qx+=skillT>0?(goal-qx)*.3:Math.max(-6,Math.min(6,goal-qx));
+    if(!skillT&&!qt&&t&&Math.abs(t.x-qx)<75){qt=40;qa=14;
+      E.forEach(e=>{if(!e.boss&&Math.abs(e.x-qx)<80){e.hp-=1;e.kb=(Math.sign(e.x-qx)||1)*7;e.s=4;e.st=20;e.aw=0}});
+      fx(t.x,GY-40,40,9);sweep()}
+  }
+  // 李靖無雙「破陣」：旋身連斬兩側，期間無敵
+  if(spin>0){P.inv=Math.max(P.inv,20);
+    if(spin%10==0){E.forEach(e=>{const d=e.x-P.x;if(Math.abs(d)<210){e.hp-=e.boss?1:2;e.kb=(Math.sign(d)||1)*8;if(!e.boss){e.s=4;e.st=24;e.aw=0}}});
+      AR=AR.filter(a=>Math.abs(a.x-P.x)>210);fx(P.x,P.y-36,210,12);shk=8;sweep()}
+    spin--}
+  // zones
+  let z=0;ZONES.forEach((a,i)=>{if(P.x>=a[0])z=i});
+  if(z!=zone){zone=z;banner=ZONES[z][1];bt=180}
+  if(bt>0)bt--;
+  cam=Math.max(0,Math.min(L-W,P.x-W*.4));
+  // story events
+  if(met==0&&P.x>INN-120){
+    met=1;P.vx=0;
+    say([
+      ['虯髯客','（倚著馬鞍梳頭，一把虯髯如戟）這位兄台，可是李靖？聽說你認得一位奇人。'],
+      ['李靖','天下將亂，人心思定。太原有位李世民，氣度非常人。'],
+      ['虯髯客','好！帶我去看看。他若真是真命天子，我自有打算。'],
+      ['紅拂','三人同行！按 L，讓虯髯大哥替你清路。']
+    ],()=>{P.max=6;P.hp=Math.min(P.max,P.hp+2)});
+  }
+  if(met==1&&P.x>GATE-140&&!E.some(e=>e.boss)){
+    met=2;
+    say([
+      ['李世民','（立於城門前，神色安然）遠道而來，未能遠迎。'],
+      ['虯髯客','（凝視良久，長嘆）此真天子也。我本想逐鹿中原，今日方知天命不可強奪。'],
+      ['虯髯客','李兄，我的家產盡數贈你，好好輔佐真主。我往海外去了。']
+    ],()=>{sc+=500+P.hp*100;st='win'});
+  }
+}
+
+// ---------- drawing ----------
+function mix(a,b,t){return a.map((v,i)=>Math.round(v+(b[i]-v)*t))}
+function rgb(a){return 'rgb('+a.join(',')+')'}
+function drawBG(){g.imageSmoothingEnabled=false;
+  const p=cam/(L-W);
+  const top=mix([43,58,85],[150,185,200],p),bot=mix([201,170,150],[242,232,214],p);
+  const gr=g.createLinearGradient(0,0,0,GY);gr.addColorStop(0,rgb(top));gr.addColorStop(1,rgb(bot));
+  if(IM.sky)g.drawImage(IM.sky,0,0,W,H);else{g.fillStyle=gr;g.fillRect(0,0,W,H)}
+  if(IM.sun)g.drawImage(IM.sun,Math.round(740-p*120-IM.sun.width/2),Math.round(120+p*20-IM.sun.height/2));else{g.fillStyle='rgba(248,244,232,.9)';g.beginPath();g.arc(740-p*120,120+p*20,38,0,7);g.fill()}
+  [.2,.4,.65].forEach((f,i)=>{const bi=IM['bg'+(i+1)];if(bi){tile(bi,f,GY-bi.height);return}
+    g.fillStyle='rgba(29,42,51,'+(.14+i*.17)+')';g.beginPath();g.moveTo(0,H);
+    for(let x=0;x<=W;x+=8){const wx=x+cam*f;
+      g.lineTo(x,GY-70-i*38-(Math.sin(wx/(150+i*60))*42+Math.sin(wx/57)*14+Math.sin(wx/23)*4))}
+    g.lineTo(W,H);g.fill();
+  });
+  // pines
+  g.strokeStyle='#14202a';g.fillStyle='#14202a';
+  for(let k=0;k<L/170;k++){
+    const x=k*170+(k*53%90)-cam;if(x<-60||x>W+60)continue;
+    if(IM.tree){g.drawImage(IM.tree,Math.round(x-IM.tree.width/2),GY-IM.tree.height);continue}const h=70+(k*37%50);g.lineWidth=4;g.beginPath();g.moveTo(x,GY);g.lineTo(x,GY-h);g.stroke();
+    for(let j=0;j<3;j++){g.beginPath();g.moveTo(x-26+j*5,GY-h*.4-j*h*.22);g.lineTo(x,GY-h*.7-j*h*.2);g.lineTo(x+26-j*5,GY-h*.4-j*h*.22);g.fill()}
+  }
+  // inn and gate
+  building(INN+60,170,'#3a2a22','inn');building(GATE+120,260,'#2a3138','gate');
+  if(!IM.inn){g.fillStyle='#e0a458';g.beginPath();g.arc(INN-8-cam,GY-100,7,0,7);g.fill()}
+  if(IM.ground)tile(IM.ground,1,GY);else{g.fillStyle='#1d2a33';g.fillRect(0,GY,W,H-GY)}
+  if(!IM.ground){g.fillStyle='#46575f';g.fillRect(0,GY,W,3)}
+}
+function building(x,w,c,n){
+  x-=cam;if(x<-w||x>W+w)return;
+  const im=IM[n];if(im){g.drawImage(im,Math.round(x-im.width/2),GY-im.height);return}
+  g.fillStyle=c;g.fillRect(x-w/2,GY-120,w,120);
+  g.beginPath();g.moveTo(x-w/2-24,GY-120);g.quadraticCurveTo(x,GY-170,x+w/2+24,GY-120);g.lineTo(x+w/2,GY-132);g.lineTo(x-w/2,GY-132);g.fill();
+  g.fillStyle='#0d151b';g.fillRect(x-18,GY-70,36,70);
+}
+function line(x1,y1,x2,y2){
+  g.lineCap='round';g.strokeStyle='#14202a';g.lineWidth=5;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();
+  g.strokeStyle='#f2f5f6';g.lineWidth=2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();
+}
+function man(x,y,k,f,a,t,z){
+  const s=Math.sin(t*.3)*3;
+  z=z||1;g.save();g.translate(x-cam,y);g.scale(f*z,z);
+  const sp=SPRITES[k];
+  if(sp&&sp.ok){const fr=sp.n<2?0:(a>0&&sp.n>2)?sp.n-1:t?(sp.n>2?1+(t>>3)%(sp.n-2):(t>>4)%2):0;
+    g.imageSmoothingEnabled=false;g.drawImage(sp.img,fr*sp.w,0,sp.w,sp.h,-sp.w/2,-sp.h,sp.w,sp.h);g.restore();return}
+  if(k=='hong'){g.strokeStyle='#d96a5f';g.lineWidth=3;g.beginPath();g.moveTo(-3,-58);g.quadraticCurveTo(-20,-56,-24+s,-40);g.stroke()}
+  g.fillStyle=COL[k];g.beginPath();g.moveTo(-11,-36);g.lineTo(11,-36);g.lineTo(15+s,0);g.lineTo(-15-s,0);g.fill();
+  g.fillStyle='#ead6b8';g.beginPath();g.arc(0,-46,10,0,7);g.fill();
+  g.fillStyle='#14202a';
+  if(k=='qiu'){g.beginPath();g.moveTo(-9,-47);g.lineTo(9,-47);g.lineTo(15,-24);g.lineTo(0,-34);g.lineTo(-15,-24);g.fill();g.fillRect(-11,-58,22,6)}
+  else if(k=='sol'||k=='arc'){g.beginPath();g.moveTo(-12,-50);g.lineTo(0,-68);g.lineTo(12,-50);g.fill()}
+  else if(k=='shi'){g.fillRect(-13,-60,26,5);g.fillRect(-9,-64,18,4)}
+  else{g.beginPath();g.arc(0,-56,5,0,7);g.fill();g.fillRect(-10,-55,20,5)}
+  if(k=='li'||k=='qiu'){
+    const ang=a>0?-1.5+(1-a/14)*2.6:.5;
+    g.save();g.translate(8,-26);g.rotate(ang);line(0,0,36,0);g.restore();
+  }
+  if(k=='arc'){g.strokeStyle='#e6edf0';g.lineWidth=3;g.beginPath();g.arc(16,-30,16,-1.2,1.2);g.stroke()}
+  if(k=='sol'){g.strokeStyle='#8a8f93';g.lineWidth=3;g.beginPath();g.moveTo(16,-72);g.lineTo(16,0);g.stroke();
+    g.fillStyle='#e6edf0';g.beginPath();g.moveTo(12,-72);g.lineTo(16,-88);g.lineTo(20,-72);g.fill()}
+  g.restore();
+}
+function wrap(s,x,y,mw,lh){
+  let ln='';for(const ch of s){if(g.measureText(ln+ch).width>mw){g.fillText(ln,x,y);y+=lh;ln=ch}else ln+=ch}
+  g.fillText(ln,x,y);
+}
+function label(t,sz,x,y,al,col){
+  g.font='bold '+sz+'px '+FONT;g.textAlign=al;g.lineWidth=5;g.strokeStyle='rgba(244,246,246,.9)';
+  g.strokeText(t,x,y);g.fillStyle=col||'#1d2a33';g.fillText(t,x,y);
+}
+function draw(){
+  drawBG();
+  C.forEach(c=>{if(c.got)return;const x=c.x-cam;if(x<-20||x>W+20)return;
+    if(IM.coin)g.drawImage(IM.coin,Math.round(x-IM.coin.width/2),Math.round(c.y-IM.coin.height/2));else{g.fillStyle='#e0a458';g.beginPath();g.arc(x,c.y,9,0,7);g.fill();g.fillStyle='#1d2a33';g.fillRect(x-3,c.y-3,6,6)}});
+  man(GATE,GY,'shi',-1,0,0);
+  if(met==0)man(INN,GY,'qiu',-1,0,tick*.1);
+  AR.forEach(a=>{if(IM.arrow){g.save();g.translate(a.x-cam,a.y);g.scale(Math.sign(a.vx),1);g.drawImage(IM.arrow,-IM.arrow.width/2,-IM.arrow.height/2);g.restore()}else{g.fillStyle='#14202a';g.fillRect(a.x-cam-10,a.y-1,20,3)}});
+  E.forEach(e=>{man(e.x,GY,e.ar?'arc':'sol',e.d,0,tick+e.t,e.boss?1.5:1);
+    const hy=GY-(e.boss?118:92);
+    if(e.s==1||e.aw>0)label('!',34,e.x-cam,hy,'center','#b3261e');
+    else if(e.s==4&&e.st>30)label('暈',24,e.x-cam,hy,'center','#59666e')});
+  man(hx,GY,'hong',P.f,0,tick);
+  if(skillT>6){g.strokeStyle='rgba(255,255,255,'+skillT/26+')';g.lineWidth=6;g.beginPath();g.ellipse(P.x+P.f*140-cam,GY-40,190,50,0,0,7);g.stroke()}
+  if(met>=1)man(qx,GY,'qiu',qa&&!skillT?(Math.sign(P.x-qx)>0?-1:1):P.f,skillT?Math.min(14,skillT*.6):qa,tick);
+  if(spin>0){for(let j=0;j<3;j++){const a=tick*.5+j*2.1,x=P.x-cam,y=P.y-34;line(x+Math.cos(a)*30,y+Math.sin(a)*14,x+Math.cos(a)*100,y+Math.sin(a)*44)}}
+  if(spin>0||P.inv%8<4||P.pf>0||P.g>0)man(P.x,P.y,'li',P.f,P.atk,P.vx?tick:0);
+  if(P.g>0){const a0=P.f>0?-1.1:Math.PI-1.1;g.strokeStyle=P.g<=12?'#ffffff':'#8fc4e8';g.lineWidth=P.g<=12?7:4;g.beginPath();g.arc(P.x-cam+P.f*18,P.y-34,32,a0,a0+2.2);g.stroke()}
+  if(P.pf>0)label('彈！',30,P.x-cam,P.y-92,'center','#b3261e');
+  FX.forEach(f=>{const k=1-f.t/f.m;g.strokeStyle='rgba(255,244,214,'+(f.t/f.m)+')';g.lineWidth=4;g.beginPath();g.arc(f.x-cam,f.y,f.r*(.3+.7*k),0,7);g.stroke()});
+  if(cn>1)label(cn+' 連擊',30,W-24,76,'right','#b3261e');
+  drawPF();
+  // HUD
+  g.fillStyle='rgba(20,32,42,.7)';g.fillRect(16,78,124,9);g.fillStyle=mu>=100?'#b3261e':'#8fc4e8';g.fillRect(18,80,120*mu/100,5);
+  if(mu>=100)label('破陣 U 就緒',18,16,106,'left','#b3261e');
+  label('斬 '+kos,24,W-24,108,'right');
+  for(let i=0;i<P.max;i++){const hi=i<P.hp?IM.heart:IM.heart_empty;if(hi){g.drawImage(hi,16+i*(hi.width+4),16);continue}g.beginPath();g.arc(28+i*24,30,8,0,7);
+    g.fillStyle=i<P.hp?'#b3261e':'rgba(244,246,246,.7)';g.fill();g.strokeStyle='#f4f6f6';g.lineWidth=2;g.stroke()}
+  label('錢 '+sc,22,W-24,36,'right');
+  g.fillStyle='rgba(20,32,42,.7)';g.fillRect(16,46,124,9);g.fillStyle=P.sp<8?'#b3261e':'#d9b34a';g.fillRect(18,48,120*P.sp/100,5);
+  if(met>=1)label(skillCD>0?'虯髯 '+Math.ceil(skillCD/60)+' 秒':'虯髯 L 就緒',20,16,70,'left',skillCD>0?'#59666e':'#1d2a33');
+  const bs=E.find(e=>e.boss);if(bs&&Math.abs(P.x-bs.x)<650){g.fillStyle='rgba(20,32,42,.8)';g.fillRect(330,64,300,12);g.fillStyle='#b3261e';g.fillRect(330,64,300*bs.hp/24,12);label('守城將',18,W/2,58,'center')}
+  if(bt>0){g.globalAlpha=Math.min(1,bt/40,(180-bt)/20);label(banner,44,W/2,120,'center');g.globalAlpha=1}
+  if(st=='dialog'){
+    if(IM.dialog)g.drawImage(IM.dialog,40,340,880,160);else{g.fillStyle='rgba(20,32,42,.93)';g.fillRect(40,340,880,160)}
+    const l=lines[li];g.textAlign='left';g.font='bold 24px '+FONT;g.fillStyle='#e0a458';g.fillText(l[0],66,380);
+    g.font='22px '+FONT;g.fillStyle='#f4f6f6';wrap(l[1],66,418,830,34);
+    g.font='16px '+FONT;g.textAlign='right';g.fillStyle='#9fb0b9';g.fillText('Space／點畫面 繼續',900,488);
+  }
+  if(st!='play'&&st!='dialog'){
+    const im=IM[st];if(im){g.drawImage(im,0,0,W,H);if(st!='title')label('錢 '+sc,40,W/2,H-30,'center')}else{g.fillStyle='rgba(20,32,42,.78)';g.fillRect(0,0,W,H)}g.fillStyle='#f4f6f6';
+    g.textAlign='center';
+    if(!im&&st=='title'){g.font='bold 76px '+FONT;g.fillText('風塵三俠',W/2,230);
+      g.font='24px '+FONT;g.fillText('取自《虯髯客傳》——帶著紅拂，走到太原',W/2,285);
+      g.fillText('按 Space 或點畫面開始',W/2,370)}
+    if(!im&&st=='dead'){g.font='bold 56px '+FONT;g.fillText('李靖倒下了',W/2,250);g.font='24px '+FONT;g.fillText('按 Space 或點畫面重來',W/2,320)}
+    if(!im&&st=='win'){g.font='bold 56px '+FONT;g.fillText('天命有歸',W/2,230);
+      g.font='24px '+FONT;g.fillText('虯髯客遠走海外，李靖夫婦輔佐真主。',W/2,290);
+      g.fillText('錢 '+sc+'　按 Space 再玩一次',W/2,350)}
+  }
+}
+let last=0;
+const $=id=>document.getElementById(id);
+function loop(t){requestAnimationFrame(loop);if(t-last<15)return;last=t;step();g.save();if(shk>.5){g.translate((Math.random()-.5)*shk,(Math.random()-.5)*shk);shk*=.8}draw();g.restore();
+  if(st!=pst){pst=st;const over=st=='dead'||st=='win';$('end').hidden=!over;
+    if(over){submitted=0;$('row').hidden=false;$('lbm').textContent='';$('nm').value=localStorage.getItem('nm')||'';loadLB()}}}
+async function loadLB(){try{const r=await(await fetch('/api/leaderboard')).json();
+  $('lb').replaceChildren(...r.slice(0,10).map(x=>{const it=document.createElement('li');it.textContent=x.name+'　'+x.score+(x.win?' ★':'');return it}))}catch(e){}}
+$('go').onclick=async()=>{const n=$('nm').value.trim().slice(0,12);if(!n||submitted)return;submitted=1;
+  try{localStorage.setItem('nm',n)}catch(e){}
+  try{const r=await fetch('/api/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,score:sc,win:st=='win'})});
+    if(!r.ok)throw 0;$('row').hidden=true;$('lbm').textContent='已送出，排行榜更新了';loadLB()}
+  catch(e){submitted=0;$('lbm').textContent='送出失敗，請再按一次'}};
+$('again').onclick=()=>{init();st='play'};
+loadLB();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
