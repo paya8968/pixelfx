@@ -29,7 +29,7 @@ p{margin:10px 0 0;font-size:14px;max-width:960px;opacity:.8}
 <p id="pxs">特效：</p><h3 style="margin:14px 0 0">排行榜</h3><ol id="lb"></ol>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
-const W=960,H=540,GY=450,L=5600,INN=3980,GATE=5420;
+const DEP=30,W=960,H=540,GY=450,L=5600,INN=3980,GATE=5420;
 const FONT='"Noto Serif TC","Songti TC","PMingLiU",serif';
 const K={},T={l:0,r:0,g:0};
 let PF=[],mu=50,spin=0,kos=0,qa=0,qt=0,hs=0,shk=0,FX=[],cn=0,cnt=0,AR=[],skillCD=0,skillT=0,pst='',submitted=0;
@@ -49,19 +49,19 @@ function tile(im,f,y){const w=im.width,o=-((cam*f)%w);for(let x=o;x<W;x+=w)g.dra
 
 // ===== pixelfx 特效（https://github.com/patch-gg/pixelfx，MIT）。把它的 src 資料夾複製過來並改名 pixelfx；沒放也能玩 =====
 let PX=null;const PM={},PS=2,pc=document.createElement('canvas');pc.width=W/PS;pc.height=H/PS;const pg=pc.getContext('2d');
-const PLIST={slash:'melee/sword-slash',cleave:'melee/heavy-cleave',crit:'impacts/critical-hit',quake:'impacts/ground-slam',boom:'explosions/big-explosion'};
+const PLIST={slash:'melee/sword-slash',cleave:'melee/heavy-cleave',crit:'impacts/blunt-hit',quake:'impacts/ground-slam',boom:'explosions/big-explosion'};
 let PD='./pixelfx/';
 import(PD+'core/index.js').catch(()=>import((PD='./src/')+'core/index.js')).then(m=>{PX={m,frame:m.createFrame(pc.width,pc.height),img:new ImageData(pc.width,pc.height)};
   for(const k in PLIST)import(PD+'fx/'+PLIST[k]+'.js').then(x=>{PM[k]=x;pxMsg('✓'+k)}).catch(e=>pxMsg('✗'+PLIST[k]));
-  import(PD+'fx/weather/rain.js').then(x=>{RN={fx:m.createFx(x,{x:160,y:170}),frame:m.createFrame(320,180),img:new ImageData(320,180)};pxMsg('✓rain')}).catch(e=>pxMsg('✗rain '+e.message))}).catch(e=>pxMsg('pixelfx 未載入：'+e.message));
+  import(PD+'fx/weather/rain.js').then(x=>{RN={fx:m.createFx(x,{x:160,y:160}),frame:m.createFrame(320,180),img:new ImageData(320,180)};pxMsg('✓rain')}).catch(e=>pxMsg('✗rain '+e.message))}).catch(e=>pxMsg('pixelfx 未載入：'+e.message));
 function pxMsg(t){const el=document.getElementById('pxs');el.textContent+=t+'　'}
 let RN=null,rt=0;const rc=document.createElement('canvas');rc.width=320;rc.height=180;const rg=rc.getContext('2d');
 function drawRain(){if(!RN)return;
   try{if(rt++%2==0){RN.fx.update(1/30);PX.m.clearFrame(RN.frame);RN.fx.draw(RN.frame);PX.m.composite(RN.frame,RN.img.data,null);rg.putImageData(RN.img,0,0)}
-    g.imageSmoothingEnabled=false;g.drawImage(rc,0,0,W,H)}
+    g.imageSmoothingEnabled=false;g.globalAlpha=.6;g.drawImage(rc,0,0,W,H);g.globalAlpha=1}
   catch(e){pxMsg('雨天錯誤：'+e.message);RN=null}}
 function pfx(k,x,y,dir){if(!PX||!PM[k])return;if(PF.length>=4){const i=PF.findIndex(f=>f.k!='quake'&&f.k!='boom');PF.splice(Math.max(0,i),1)}
-  try{const f=PX.m.createFx(PM[k],{x:(x-cam)/PS,y:y/PS,flip:dir<0});f.at=cam;f.k=k;PF.push(f)}catch(e){pxMsg(k+' 錯誤：'+e.message)}}
+  try{const f=PX.m.createFx(PM[k],{x:(x-cam)/PS,y:(y+DEP)/PS,flip:dir<0});f.at=cam;f.k=k;PF.push(f)}catch(e){pxMsg(k+' 錯誤：'+e.message)}}
 function drawPF(){if(!PX||!PF.length)return;
   try{PF.forEach(f=>f.update(1/60));PF=PF.filter(f=>!f.done());g.imageSmoothingEnabled=false;
     PF.forEach(f=>{PX.m.clearFrame(PX.frame);f.draw(PX.frame);
@@ -260,6 +260,7 @@ function drawBG(){g.imageSmoothingEnabled=false;
       g.lineTo(x,GY-70-i*38-(Math.sin(wx/(150+i*60))*42+Math.sin(wx/57)*14+Math.sin(wx/23)*4))}
     g.lineTo(W,H);g.fill();
   });
+  g.save();g.translate(0,-28);
   // pines
   g.strokeStyle='#14202a';g.fillStyle='#14202a';
   for(let k=0;k<L/170;k++){
@@ -270,8 +271,11 @@ function drawBG(){g.imageSmoothingEnabled=false;
   // inn and gate
   building(INN+60,170,'#3a2a22','inn');building(GATE+120,260,'#2a3138','gate');
   if(!IM.inn){g.fillStyle='#e0a458';g.beginPath();g.arc(INN-8-cam,GY-100,7,0,7);g.fill()}
-  if(IM.ground)tile(IM.ground,1,GY);else{g.fillStyle='#1d2a33';g.fillRect(0,GY,W,H-GY)}
-  if(!IM.ground){g.fillStyle='#46575f';g.fillRect(0,GY,W,3)}
+  g.restore();
+  if(IM.ground)tile(IM.ground,1,GY-28);else{const q=g.createLinearGradient(0,GY-28,0,H);q.addColorStop(0,'#536770');q.addColorStop(1,'#18242c');g.fillStyle=q;g.fillRect(0,GY-28,W,H-GY+28);
+    g.strokeStyle='rgba(15,24,30,.25)';g.lineWidth=2;g.beginPath();
+    [-18,2,30,66].forEach(d=>{g.moveTo(0,GY+d);g.lineTo(W,GY+d)});
+    for(let x=-(cam%160)-160;x<W+160;x+=160){g.moveTo(x,GY-28);g.lineTo(W/2+(x-W/2)*1.5,H)}g.stroke()}
 }
 function building(x,w,c,n){
   x-=cam;if(x<-w||x>W+w)return;
@@ -317,25 +321,37 @@ function label(t,sz,x,y,al,col){
 }
 function draw(){
   drawBG();
-  C.forEach(c=>{if(c.got)return;const x=c.x-cam;if(x<-20||x>W+20)return;
+  C.forEach(o=>{const c={x:o.x,y:o.y+DEP,got:o.got};if(c.got)return;const x=c.x-cam;if(x<-20||x>W+20)return;
     if(IM.coin)g.drawImage(IM.coin,Math.round(x-IM.coin.width/2),Math.round(c.y-IM.coin.height/2));else{g.fillStyle='#e0a458';g.beginPath();g.arc(x,c.y,9,0,7);g.fill();g.fillStyle='#1d2a33';g.fillRect(x-3,c.y-3,6,6)}});
-  man(GATE,GY,'shi',-1,0,0);
-  if(met==0)man(INN,GY,'qiu',-1,0,tick*.1);
+  // 深度：z 是相對判定線往下的距離，越大越靠近鏡頭、畫得越大；打鬥判定仍是左右一條線
+  const A=[],put=(z,x,fn)=>A.push({z,x,fn}),sz=z=>1+(z-DEP)*.004;
+  const who=(x,z,k,f,at,t,m)=>put(z,x,()=>man(x,GY+z,k,f,at,t,(m||1)*sz(z)));
+  who(GATE,0,'shi',-1,0,0);
+  if(met==0)who(INN,10,'qiu',-1,0,tick*.1);
+  E.forEach(e=>{if(e.x-cam<-80||e.x-cam>W+80)return;
+    const home=e.boss?DEP:(e.t*7%64)-4,near=Math.abs(e.x-P.x)<140?DEP+(e.t%5-2)*5:home;
+    e.z=e.z===undefined?home:e.z+(near-e.z)*.08;const z=e.z;
+    put(z,e.x,()=>{man(e.x,GY+z,e.ar?'arc':'sol',e.d,0,tick+e.t,(e.boss?1.5:1)*sz(z));
+      const hy=GY+z-(e.boss?118:92);
+      if(e.s==1||e.aw>0)label('!',34,e.x-cam,hy,'center','#b3261e');
+      else if(e.s==4&&e.st>30)label('暈',24,e.x-cam,hy,'center','#59666e')})});
+  who(hx,DEP-18,'hong',P.f,0,tick);
+  if(met>=1)who(qx,DEP+16,'qiu',qa&&!skillT?(Math.sign(P.x-qx)>0?-1:1):P.f,skillT?Math.min(14,skillT*.6):qa,tick);
+  put(DEP+1,P.x,()=>{if(spin>0||P.inv%8<4||P.pf>0||P.g>0)man(P.x,P.y+DEP,'li',P.f,P.atk,P.vx?tick:0)});
+  A.sort((m,n)=>m.z-n.z);
+  g.fillStyle='rgba(5,10,14,.35)';A.forEach(o=>{g.beginPath();g.ellipse(o.x-cam,GY+o.z,20*sz(o.z),6*sz(o.z),0,0,7);g.fill()});
+  drawRain();
+  A.forEach(o=>o.fn());
+  g.save();g.translate(0,DEP);
   AR.forEach(a=>{if(IM.arrow){g.save();g.translate(a.x-cam,a.y);g.scale(Math.sign(a.vx),1);g.drawImage(IM.arrow,-IM.arrow.width/2,-IM.arrow.height/2);g.restore()}else{g.fillStyle='#14202a';g.fillRect(a.x-cam-10,a.y-1,20,3)}});
-  E.forEach(e=>{man(e.x,GY,e.ar?'arc':'sol',e.d,0,tick+e.t,e.boss?1.5:1);
-    const hy=GY-(e.boss?118:92);
-    if(e.s==1||e.aw>0)label('!',34,e.x-cam,hy,'center','#b3261e');
-    else if(e.s==4&&e.st>30)label('暈',24,e.x-cam,hy,'center','#59666e')});
-  man(hx,GY,'hong',P.f,0,tick);
   if(skillT>6){g.strokeStyle='rgba(255,255,255,'+skillT/26+')';g.lineWidth=6;g.beginPath();g.ellipse(P.x+P.f*140-cam,GY-40,190,50,0,0,7);g.stroke()}
-  if(met>=1)man(qx,GY,'qiu',qa&&!skillT?(Math.sign(P.x-qx)>0?-1:1):P.f,skillT?Math.min(14,skillT*.6):qa,tick);
   if(spin>0){for(let j=0;j<3;j++){const a=tick*.5+j*2.1,x=P.x-cam,y=P.y-34;line(x+Math.cos(a)*30,y+Math.sin(a)*14,x+Math.cos(a)*100,y+Math.sin(a)*44)}}
-  if(spin>0||P.inv%8<4||P.pf>0||P.g>0)man(P.x,P.y,'li',P.f,P.atk,P.vx?tick:0);
   if(P.g>0){const a0=P.f>0?-1.1:Math.PI-1.1;g.strokeStyle=P.g<=12?'#ffffff':'#8fc4e8';g.lineWidth=P.g<=12?7:4;g.beginPath();g.arc(P.x-cam+P.f*18,P.y-34,32,a0,a0+2.2);g.stroke()}
   if(P.pf>0)label('彈！',30,P.x-cam,P.y-92,'center','#b3261e');
   FX.forEach(f=>{const k=1-f.t/f.m;g.strokeStyle='rgba(255,244,214,'+(f.t/f.m)+')';g.lineWidth=4;g.beginPath();g.arc(f.x-cam,f.y,f.r*(.3+.7*k),0,7);g.stroke()});
+  g.restore();
   if(cn>1)label(cn+' 連擊',30,W-24,76,'right','#b3261e');
-  drawRain();drawPF();
+  drawPF();
   // HUD
   g.fillStyle='rgba(20,32,42,.7)';g.fillRect(16,78,124,9);g.fillStyle=mu>=100?'#b3261e':'#8fc4e8';g.fillRect(18,80,120*mu/100,5);
   if(mu>=100)label('破陣 U 就緒',18,16,106,'left','#b3261e');
