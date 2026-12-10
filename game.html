@@ -34,6 +34,7 @@ body.m{position:fixed;inset:0;padding:0;overflow:hidden;background:#000;user-sel
 .m #bl,.m #br{width:72px;height:72px}
 .m #ba{grid-area:a;width:78px;height:78px}.m #bj{grid-area:j}.m #bg{grid-area:g}.m #bs{grid-area:s}.m #bu{grid-area:u}
 .m:not([data-st="play"]) .pad div{visibility:hidden}
+body:not([data-q="1"]) #bs{display:none}
 .m #end{position:fixed;z-index:3;left:0;right:0;bottom:8px;margin:0 auto;width:max-content;max-width:96vw;justify-content:center;color:#fff}
 .m #end:not([hidden])~#lb{display:block;position:fixed;z-index:3;right:12px;top:8px;width:auto;max-height:60vh;overflow:auto;font-size:14px;color:#fff;background:rgba(0,0,0,.6);padding:6px 12px 6px 30px}
 @media (orientation:portrait){.m #rot{display:flex;position:fixed;inset:0;z-index:9;background:#1d2a33;color:#f4f6f6;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;font-size:24px}}
@@ -50,11 +51,24 @@ body.m{position:fixed;inset:0;padding:0;overflow:hidden;background:#000;user-sel
 <p id="pxs">特效：</p><h3 style="margin:14px 0 0">排行榜</h3><ol id="lb"></ol>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
-const DEP=30,W=960,H=540,GY=450,L=5600,INN=3980,GATE=5420;
+const DEP=30,W=960,H=540,GY=450,L=2800,INN=1500,GATE=2450;
 const FONT='"Noto Serif TC","Songti TC","PMingLiU",serif';
 const K={},T={l:0,r:0,g:0};
 let PF=[],mu=50,spin=0,kos=0,qa=0,qt=0,hs=0,shk=0,FX=[],cn=0,cnt=0,AR=[],skillCD=0,skillT=0,pst='',submitted=0;
-let st='title',P,E,C,cam=0,sc=0,coins=0,lines=[],li=0,onEnd=null,banner='',bt=0,zone=-1,met=0,swing=0,hx=0,qx=INN,tick=0;
+let st='title',P,E,C,cam=0,sc=0,coins=0,lines=[],li=0,onEnd=null,banner='',bt=0,zone=-1,scn=0,fd=0,fdir=0,fnext=0,met=0,swing=0,hx=0,qx=INN,tick=0;
+// 場景：關卡(stage) → 節點(node) → 關卡 → 節點，長度都是 L；走到盡頭漸黑、換場景、漸亮
+const SCN=[
+ {n:'風塵道中',t:'stage',z:[0,1],rain:1,sk:[[43,58,85],[201,170,150],[70,80,110],[225,185,150]]},
+ {n:'靈石客棧',t:'node',rain:0,sk:[[70,55,75],[232,168,118],[60,48,66],[220,150,105]]},
+ {n:'太原官道',t:'stage',z:[1,2],rain:1,boss:1,sk:[[70,85,115],[225,185,150],[150,185,200],[242,232,214]]},
+ {n:'太原城門',t:'node',rain:0,sk:[[150,185,200],[242,232,214],[160,195,210],[248,238,222]]}];
+function mkScene(i){const S=SCN[i];E=[];C=[];
+  if(S.t=='stage'){for(let x=520,k=0;x<L-(S.boss?800:260);x+=42+(k*37%30),k++){const z=S.z[x<L*.5?0:1];
+    E.push({x,hp:z?2:1,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:k*7%60,aw:0,t:k*9,gap:52+k%6*7,ar:z>0&&k%11==0,cd:60+k*13%90,v:1.2+z*.25+k%3*.15})}
+    if(S.boss)E.push({x:L-450,hp:24,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:0,aw:0,t:0,boss:1,v:2.1,cd:0})}
+  for(let x=400;x<L-200;x+=330)C.push({x:x+(x*7%90),y:GY-40-(x%3)*30,got:0})}
+function enterScene(i){scn=i;mkScene(i);P.x=70;P.vx=0;P.vy=0;P.y=GY;cam=0;AR=[];PF=[];FX=[];hx=40;qx=met>=1?20:INN;banner=SCN[i].n;bt=180;
+  if(SCN[i].t=='node'){P.hp=P.max;mu=100}}
 const ZONES=[[0,'長安・楊素府'],[1800,'風塵道中'],[3500,'靈石旅店'],[4650,'太原']];
 const COL={li:'#2f4858',hong:'#b3261e',qiu:'#5b3a24',sol:'#6a6f48',shi:'#c9a227',arc:'#7a4a3a'};
 // ===== 像素美術：把 PNG 放進 assets/，符合下面尺寸即自動套用；沒有檔案就用向量小人 =====
@@ -115,10 +129,8 @@ function init(){
   PF=[];
   P={x:100,y:GY,vx:0,vy:0,hp:4,max:4,f:1,atk:0,at:0,g:0,gcd:0,stun:0,sp:100,pf:0,inv:0,gr:1,buf:0,cb:0,cbt:0};hs=0;shk=0;FX=[];cn=0;cnt=0;mu=50;spin=0;kos=0;qa=0;qt=0;
   cam=0;sc=0;coins=0;met=0;zone=-1;hx=60;qx=INN;
-  E=[];for(let x=550,i=0;x<5000;x+=40+(i*37%30),i++){const z=x<1800?0:x<3500?1:2;E.push({x,hp:z?2:1,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:i*7%60,aw:0,t:i*9,gap:52+i%6*7,ar:z>0&&i%11==0,cd:60+i*13%90,v:1.2+z*.25+i%3*.15})}
-  E.push({x:5150,hp:24,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:0,aw:0,t:0,boss:1,v:2.1,cd:0});
   AR=[];skillCD=0;skillT=0;
-  C=[];for(let x=400;x<5200;x+=330)C.push({x:x+(x*7%90),y:GY-40-(x%3)*30,got:0});
+  scn=0;fd=0;fdir=0;mkScene(0);banner=SCN[0].n;bt=180;
 }
 init();
 
@@ -175,6 +187,11 @@ function hurt(n,fx_,cost){
 function step(){
   tick++;
   if(st!='play')return;
+  if(fdir){  // 轉場：自動往前走，畫面漸黑 → 換場景 → 漸亮
+    fd=Math.max(0,Math.min(1,fd+fdir*.02));P.f=1;P.vx=2;P.x=Math.min(L-20,P.x+(fdir>0?2.4:1.6));
+    hx+=(P.x-55-hx)*.08;if(met>=1)qx+=(P.x-105-qx)*.08;cam=Math.max(0,Math.min(L-W,P.x-W*.4));
+    if(fdir>0&&fd>=1){enterScene(fnext);fdir=-1}else if(fdir<0&&fd<=0)fdir=0;
+    return}
   if(DEV.mu)mu=100;
   if(hs>0){hs--;return}
   if(cnt>0&&--cnt==0)cn=0;
@@ -267,13 +284,10 @@ function step(){
     if(spin%10==0){E.forEach(e=>{const d=e.x-P.x;if(Math.abs(d)<210){e.hp-=e.boss?1:2;e.kb=(Math.sign(d)||1)*8;if(!e.boss){e.s=4;e.st=24;e.aw=0}}});
       AR=AR.filter(a=>Math.abs(a.x-P.x)>210);fx(P.x,P.y-36,210,12);shk=8;sweep()}
     spin--}
-  // zones
-  let z=0;ZONES.forEach((a,i)=>{if(P.x>=a[0])z=i});
-  if(z!=zone){zone=z;banner=ZONES[z][1];bt=180}
   if(bt>0)bt--;
   cam=Math.max(0,Math.min(L-W,P.x-W*.4));
   // story events
-  if(met==0&&P.x>INN-120){
+  if(scn==1&&met==0&&P.x>INN-120){
     met=1;P.vx=0;
     say([
       ['虯髯客','（倚著馬鞍梳頭，一把虯髯如戟）這位兄台，可是李靖？聽說你認得一位奇人。'],
@@ -282,7 +296,8 @@ function step(){
       ['紅拂','三人同行！按 L，讓虯髯大哥替你清路。']
     ],()=>{P.max=6;P.hp=Math.min(P.max,P.hp+2)});
   }
-  if(met==1&&P.x>GATE-140&&!E.some(e=>e.boss)){
+  if(!fdir&&scn<3&&P.x>=L-50&&!E.some(e=>e.boss)&&!(scn==1&&met==0)){fdir=1;fnext=scn+1}
+  if(scn==3&&met==1&&P.x>GATE-140){
     met=2;
     say([
       ['李世民','（立於城門前，神色安然）遠道而來，未能遠迎。'],
@@ -297,7 +312,7 @@ function mix(a,b,t){return a.map((v,i)=>Math.round(v+(b[i]-v)*t))}
 function rgb(a){return 'rgb('+a.join(',')+')'}
 function drawBG(){g.imageSmoothingEnabled=false;
   const p=cam/(L-W);
-  const top=mix([43,58,85],[150,185,200],p),bot=mix([201,170,150],[242,232,214],p);
+  const sk=SCN[scn].sk,top=mix(sk[0],sk[2],p),bot=mix(sk[1],sk[3],p);
   const gr=g.createLinearGradient(0,0,0,GY);gr.addColorStop(0,rgb(top));gr.addColorStop(1,rgb(bot));
   if(IM.sky)g.drawImage(IM.sky,0,0,W,H);else{g.fillStyle=gr;g.fillRect(0,0,W,H)}
   if(IM.sun)g.drawImage(IM.sun,Math.round(740-p*120-IM.sun.width/2),Math.round(120+p*20-IM.sun.height/2));else{g.fillStyle='rgba(248,244,232,.9)';g.beginPath();g.arc(740-p*120,120+p*20,38,0,7);g.fill()}
@@ -316,8 +331,8 @@ function drawBG(){g.imageSmoothingEnabled=false;
     for(let j=0;j<3;j++){g.beginPath();g.moveTo(x-26+j*5,GY-h*.4-j*h*.22);g.lineTo(x,GY-h*.7-j*h*.2);g.lineTo(x+26-j*5,GY-h*.4-j*h*.22);g.fill()}
   }
   // inn and gate
-  building(INN+60,170,'#3a2a22','inn');building(GATE+120,260,'#2a3138','gate');
-  if(!IM.inn){g.fillStyle='#e0a458';g.beginPath();g.arc(INN-8-cam,GY-100,7,0,7);g.fill()}
+  if(scn==1)building(INN+60,170,'#3a2a22','inn');if(scn==3)building(GATE+120,260,'#2a3138','gate');
+  if(scn==1&&!IM.inn){g.fillStyle='#e0a458';g.beginPath();g.arc(INN-8-cam,GY-100,7,0,7);g.fill()}
   g.restore();
   if(IM.ground)tile(IM.ground,1,GY-28);else{const q=g.createLinearGradient(0,GY-28,0,H);q.addColorStop(0,'#536770');q.addColorStop(1,'#18242c');g.fillStyle=q;g.fillRect(0,GY-28,W,H-GY+28);
     g.strokeStyle='rgba(15,24,30,.25)';g.lineWidth=2;g.beginPath();
@@ -373,8 +388,8 @@ function draw(){
   // 深度：z 是相對判定線往下的距離，越大越靠近鏡頭、畫得越大；打鬥判定仍是左右一條線
   const A=[],put=(z,x,fn)=>A.push({z,x,fn}),sz=z=>1+(z-DEP)*.004;
   const who=(x,z,k,f,at,t,m)=>put(z,x,()=>man(x,GY+z,k,f,at,t,(m||1)*sz(z)));
-  who(GATE,0,'shi',-1,0,0);
-  if(met==0)who(INN,10,'qiu',-1,0,tick*.1);
+  if(scn==3)who(GATE,0,'shi',-1,0,0);
+  if(scn==1&&met==0)who(INN,10,'qiu',-1,0,tick*.1);
   E.forEach(e=>{if(e.x-cam<-80||e.x-cam>W+80)return;
     const home=e.boss?DEP:(e.t*7%64)-4,near=Math.abs(e.x-P.x)<140?DEP+(e.t%5-2)*5:home;
     e.z=e.z===undefined?home:e.z+(near-e.z)*.08;const z=e.z;
@@ -387,7 +402,7 @@ function draw(){
   put(DEP+1,P.x,()=>{if(spin>0||P.inv%8<4||P.pf>0||P.g>0)man(P.x,P.y+DEP,'li',P.f,P.atk,P.vx?tick:0)});
   A.sort((m,n)=>m.z-n.z);
   g.fillStyle='rgba(5,10,14,.35)';A.forEach(o=>{g.beginPath();g.ellipse(o.x-cam,GY+o.z,20*sz(o.z),6*sz(o.z),0,0,7);g.fill()});
-  drawRain();
+  if(SCN[scn].rain)drawRain();
   A.forEach(o=>o.fn());
   g.save();g.translate(0,DEP);
   renderArrow();
@@ -404,6 +419,7 @@ function draw(){
   g.fillStyle='rgba(20,32,42,.7)';g.fillRect(16,78,124,9);g.fillStyle=mu>=100?'#b3261e':'#8fc4e8';g.fillRect(18,80,120*mu/100,5);
   if(mu>=100)label('破陣 U 就緒',18,16,106,'left','#b3261e');
   label('斬 '+kos,24,W-24,108,'right');
+  if(scn<3&&P.x>L-700&&!(scn==1&&met==0)){const bo=E.some(e=>e.boss);label(bo?'守將擋路':'前往　'+SCN[scn+1].n+' ▶',26,W-24,144,'right',bo?'#b3261e':'#1d2a33')}
   for(let i=0;i<P.max;i++){const hi=i<P.hp?IM.heart:IM.heart_empty;if(hi){g.drawImage(hi,16+i*(hi.width+4),16);continue}g.beginPath();g.arc(28+i*24,30,8,0,7);
     g.fillStyle=i<P.hp?'#b3261e':'rgba(244,246,246,.7)';g.fill();g.strokeStyle='#f4f6f6';g.lineWidth=2;g.stroke()}
   label('錢 '+sc,22,W-24,36,'right');
@@ -442,7 +458,8 @@ if(MOB){addEventListener('pointerup',e=>{if(e.target.tagName!='INPUT'&&!DEV.free
   addEventListener('contextmenu',e=>e.preventDefault())}
 function loop(t){requestAnimationFrame(loop);if(t-last<15)return;last=t;
   if(portrait()){T.l=T.r=T.g=0;return}
-  if(document.body.dataset.st!=st){document.body.dataset.st=st;if(st!='play')T.l=T.r=T.g=0}step();g.setTransform(1,0,0,1,0,0);g.save();if(shk>.5){g.translate((Math.random()-.5)*shk,(Math.random()-.5)*shk);shk*=.8}try{draw()}catch(e){if(g.reset)g.reset();g.setTransform(1,0,0,1,0,0);g.fillStyle='#b3261e';g.font='22px sans-serif';g.fillText('繪圖錯誤：'+e.message,20,40);return}g.restore();
+  document.body.dataset.q=met>=1?'1':'0';if(document.body.dataset.st!=st){document.body.dataset.st=st;if(st!='play')T.l=T.r=T.g=0}step();g.setTransform(1,0,0,1,0,0);g.save();if(shk>.5){g.translate((Math.random()-.5)*shk,(Math.random()-.5)*shk);shk*=.8}try{draw()}catch(e){if(g.reset)g.reset();g.setTransform(1,0,0,1,0,0);g.fillStyle='#b3261e';g.font='22px sans-serif';g.fillText('繪圖錯誤：'+e.message,20,40);return}g.restore();
+  if(fd>0){g.fillStyle='rgba(8,12,16,'+fd+')';g.fillRect(0,0,W,H);if(fdir<0){g.globalAlpha=fd;label(SCN[scn].n,64,W/2,H/2,'center','#f4f6f6');g.globalAlpha=1}}
   if(st!=pst){pst=st;const over=st=='dead'||st=='win';$('end').hidden=!over;
     if(over){submitted=0;$('row').hidden=false;$('lbm').textContent='';$('nm').value=localStorage.getItem('nm')||'';loadLB()}}}
 // ===== 開發者模式：↑↑↓↓←→←→ B A（手機：在畫面上依序滑動，再按「劍」「跳」）=====
@@ -460,7 +477,8 @@ function devPanel(){DEV.on=1;DEV.used=1;let p=$('dev');if(p){p.hidden=!p.hidden;
   tg('解除橫向/全螢幕限制','free',()=>{document.body.classList.toggle('m',!DEV.free&&MOB);
     if(DEV.free){try{document.exitFullscreen&&document.fullscreenElement&&document.exitFullscreen();screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}}});
   tg('無敵','god');tg('氣條常滿','mu');
-  add('傳到旅店前',()=>{P.x=INN-420});add('傳到王前',()=>{P.x=GATE-700});add('傳到城門',()=>{P.x=GATE-250});
+  SCN.forEach((S,i)=>add('→ '+S.n,()=>{if(i>=2&&!met){met=1;P.max=6;P.hp=P.max}fd=0;fdir=0;enterScene(i)}));
+  add('傳到場景盡頭',()=>{P.x=L-80});
   add('收起面板',()=>{p.hidden=true});
   document.body.appendChild(p);const t=document.createElement('div');t.textContent='開發者模式已開啟（本局成績不會送出）';
   t.style.cssText='position:fixed;z-index:31;left:50%;top:60px;transform:translateX(-50%);background:#b3261e;color:#fff;padding:6px 12px;border-radius:6px;font:14px sans-serif';
