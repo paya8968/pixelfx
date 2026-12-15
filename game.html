@@ -14,27 +14,29 @@
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Serif TC","Songti TC","PMingLiU",serif;display:flex;flex-direction:column;align-items:center;padding:12px}
 canvas{width:100%;max-width:960px;height:auto;border:1px solid var(--line);touch-action:none;display:block}
-.pad{display:flex;gap:6px;margin-top:10px;width:100%;max-width:960px;justify-content:space-between}
-.pad div{display:flex;gap:6px}.pad button{min-width:44px;padding:0 6px}
+.pad{display:none;gap:6px;margin-top:10px;width:100%;max-width:960px;justify-content:space-between}
+.pad div{display:flex;gap:6px}body.touch:not(.m) .pad{display:flex}.pad button{min-width:44px;padding:0 6px}
 button{font:inherit;font-size:20px;min-width:64px;height:54px;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:6px;touch-action:none;user-select:none}
 button:focus-visible{outline:3px solid #b3261e;outline-offset:2px}
 [hidden]{display:none!important}#end{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap;max-width:960px;width:100%}input{font:inherit;font-size:20px;height:54px;width:9em;padding:0 10px;border:1px solid var(--line);background:var(--btn);color:var(--ink);border-radius:6px}ol{max-width:960px;width:100%;margin:6px 0 0;padding-left:1.6em}
 button.img{background-color:transparent;background-size:contain;background-repeat:no-repeat;background-position:center;image-rendering:pixelated;border:0;font-size:0}button.img:active{filter:brightness(.8)}
 p{margin:10px 0 0;font-size:14px;max-width:960px;opacity:.8}
 #rot{display:none}
+#join{position:fixed;inset:0;z-index:8;background:rgba(16,23,28,.95);display:flex;align-items:center;justify-content:center;color:#f4f6f6;text-align:center;padding:12px}
+#join>div{display:flex;flex-direction:column;gap:14px;align-items:center}#join h2{margin:0;font-size:44px}#join .t{font-size:20px}
+#join input{-webkit-user-select:text;user-select:text;text-align:center}
 body.m{position:fixed;inset:0;padding:0;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .m #c{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.78vh);width:min(100vw,177.78dvh);max-width:none;border:0}
 .m p,.m h3,.m ol{display:none}
 .m .pad{display:contents}
 .m .pad div{position:fixed;z-index:2;bottom:calc(10px + env(safe-area-inset-bottom,0px));gap:8px}
 .m .pad div:first-child{left:calc(14px + env(safe-area-inset-left,0px))}
-.m .pad div:last-child{right:calc(14px + env(safe-area-inset-right,0px));display:grid;grid-template-columns:repeat(3,auto);grid-template-areas:". s u" "g j a";align-items:end;justify-items:center}
+.m .pad div:last-child{right:calc(14px + env(safe-area-inset-right,0px));display:grid;grid-template-columns:repeat(3,auto);grid-template-areas:"q s u" "g j a";align-items:end;justify-items:center}
 .m .pad button{width:60px;height:60px;border-radius:50%;background-color:rgba(20,32,42,.5);color:#fff;border:2px solid rgba(255,255,255,.45)}
 .m .pad button:active{background-color:rgba(179,38,30,.7)}
 .m #bl,.m #br{width:72px;height:72px}
-.m #ba{grid-area:a;width:78px;height:78px}.m #bj{grid-area:j}.m #bg{grid-area:g}.m #bs{grid-area:s}.m #bu{grid-area:u}
+.m #ba{grid-area:a;width:78px;height:78px}.m #bj{grid-area:j}.m #bg{grid-area:g}.m #bs{grid-area:s}.m #bu{grid-area:u}.m #bq{grid-area:q}
 .m:not([data-st="play"]) .pad div{visibility:hidden}
-body:not([data-q="1"]) #bs{display:none}
 .m #end{position:fixed;z-index:3;left:0;right:0;bottom:8px;margin:0 auto;width:max-content;max-width:96vw;justify-content:center;color:#fff}
 .m #end:not([hidden])~#lb{display:block;position:fixed;z-index:3;right:12px;top:8px;width:auto;max-height:60vh;overflow:auto;font-size:14px;color:#fff;background:rgba(0,0,0,.6);padding:6px 12px 6px 30px}
 @media (orientation:portrait){.m #rot{display:flex;position:fixed;inset:0;z-index:9;background:#1d2a33;color:#f4f6f6;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;font-size:24px}}
@@ -43,15 +45,16 @@ body:not([data-q="1"]) #bs{display:none}
 </style>
 </head>
 <body>
+<div id="join"><div><h2>風塵三俠</h2><div class="t">請輸入你的暱稱（成績會以這個名字登上排行榜）</div><input id="nm" maxlength="12" placeholder="你的暱稱" autocomplete="off"><button id="ok">進入遊戲</button></div></div>
 <div id="rot"><i></i><b>請把手機橫過來玩</b><button>全螢幕開始</button></div>
 <canvas id="c" width="960" height="540" aria-label="風塵三俠 遊戲畫面"></canvas>
-<div class="pad"><div><button id="bl">◀</button><button id="br">▶</button></div><div><button id="bj">跳</button><button id="ba">劍</button><button id="bg">守</button><button id="bs">髯</button><button id="bu">破</button></div></div>
-<div id="end" hidden><span id="row"><input id="nm" maxlength="12" placeholder="你的暱稱"> <button id="go">送出成績</button></span><button id="again">再玩一次</button><span id="lbm"></span></div>
-<p>鍵盤：← → 移動　Space 跳　J 連按三段斬　U 李靖無雙「破陣」（藍條集滿）　S／↓ 格擋震開敵人（剛舉盾被打＝彈反震暈）　L 虯髯客出手（遇到他之後）　對話按 Space／點畫面</p>
+<div class="pad"><div><button id="bl">◀</button><button id="br">▶</button></div><div><button id="bj">跳</button><button id="ba">劍</button><button id="bg">守</button><button id="bs">髯</button><button id="bu">破</button><button id="bq">衝</button></div></div>
+<div id="end" hidden><span id="row" hidden><button id="go">重新送出成績</button></span><button id="again">再玩一次</button><span id="lbm"></span></div>
+<p>鍵盤：← → 移動　Space 跳　Q 衝刺（按住方向再按，衝刺時短暫無敵）　J 連按三段斬　U 李靖無雙「破陣」（藍條集滿）　S／↓ 格擋震開敵人（剛舉盾被打＝彈反震暈）　L 虯髯客出手（遇到他之後）　對話按 Space／點畫面</p>
 <p id="pxs">特效：</p><h3 style="margin:14px 0 0">排行榜</h3><ol id="lb"></ol>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
-const DEP=30,W=960,H=540,GY=450,L=2800,INN=1500,GATE=2450;
+let L=2800;const DEP=30,W=960,H=540,GY=450,INN=800,GATE=1000;  // L 依場景而定（見 SCN 的 len）；客棧、城門縮短
 const FONT='"Noto Serif TC","Songti TC","PMingLiU",serif';
 const K={},T={l:0,r:0,g:0};
 let PF=[],mu=50,spin=0,kos=0,qa=0,qt=0,hs=0,shk=0,FX=[],cn=0,cnt=0,AR=[],skillCD=0,skillT=0,pst='',submitted=0;
@@ -59,10 +62,10 @@ let st='title',P,E,C,cam=0,sc=0,coins=0,lines=[],li=0,onEnd=null,banner='',bt=0,
 // 場景：關卡(stage) → 節點(node) → 關卡 → 節點，長度都是 L；走到盡頭漸黑、換場景、漸亮
 const SCN=[
  {n:'風塵道中',t:'stage',z:[0,1],rain:1,sk:[[43,58,85],[201,170,150],[70,80,110],[225,185,150]]},
- {n:'靈石客棧',t:'node',rain:0,sk:[[70,55,75],[232,168,118],[60,48,66],[220,150,105]]},
+ {n:'靈石客棧',t:'node',len:1500,rain:0,sk:[[70,55,75],[232,168,118],[60,48,66],[220,150,105]]},
  {n:'太原官道',t:'stage',z:[1,2],rain:1,boss:1,sk:[[70,85,115],[225,185,150],[150,185,200],[242,232,214]]},
- {n:'太原城門',t:'node',rain:0,sk:[[150,185,200],[242,232,214],[160,195,210],[248,238,222]]}];
-function mkScene(i){const S=SCN[i];E=[];C=[];
+ {n:'太原城門',t:'node',len:1400,rain:0,sk:[[150,185,200],[242,232,214],[160,195,210],[248,238,222]]}];
+function mkScene(i){const S=SCN[i];L=S.len||2800;E=[];C=[];
   if(S.t=='stage'){for(let x=520,k=0;x<L-(S.boss?800:260);x+=42+(k*37%30),k++){const z=S.z[x<L*.5?0:1];
     E.push({x,hp:z?2:1,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:k*7%60,aw:0,t:k*9,gap:52+k%6*7,ar:z>0&&k%11==0,cd:60+k*13%90,v:1.2+z*.25+k%3*.15})}
     if(S.boss)E.push({x:L-450,hp:24,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:0,aw:0,t:0,boss:1,v:2.1,cd:0})}
@@ -74,13 +77,16 @@ const COL={li:'#2f4858',hong:'#b3261e',qiu:'#5b3a24',sol:'#6a6f48',shi:'#c9a227'
 // ===== 像素美術：把 PNG 放進 assets/，符合下面尺寸即自動套用；沒有檔案就用向量小人 =====
 // w,h = 單格大小；n = 橫向影格數（第0格站立、中間為走路循環、最後一格為攻擊；n=1 只有單張）。腳底對齊格子底部中央，圖片預設朝右。
 const SPRITES={li:{src:'assets/li.png',w:48,h:64,n:4},hong:{src:'assets/hong.png',w:48,h:64,n:4},qiu:{src:'assets/qiu.png',w:48,h:64,n:4},sol:{src:'assets/sol.png',w:48,h:64,n:4},arc:{src:'assets/arc.png',w:48,h:64,n:4},shi:{src:'assets/shi.png',w:48,h:64,n:1}};
-for(const k in SPRITES){const s=SPRITES[k];s.img=new Image();s.img.onload=()=>s.ok=1;s.img.src=s.src}
+// 全透明（還沒畫）的圖視為沒有，繼續用向量版；畫上任何像素後重新整理就會套用
+function used(im){try{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);
+  const d=x.getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false}catch(e){return true}}
+for(const k in SPRITES){const s=SPRITES[k];s.img=new Image();s.img.onload=()=>{if(k=='hong'&&s.img.width==32)Object.assign(s,{w:32,h:32,n:1,s:2});s.ok=used(s.img)};s.img.src=s.src}
 // ===== 場景與介面美術：assets/ 裡有對應檔名就自動取代，沒有就用向量版（詳見 assets/README.txt） =====
 const ART=['sky','sun','bg1','bg2','bg3','tree','inn','gate','ground','coin','arrow','heart','heart_empty','dialog','title','dead','win'];
-const IM={};ART.forEach(n=>{const i=new Image();i.onload=()=>IM[n]=i;i.src='assets/'+n+'.png'});
+const IM={};ART.forEach(n=>{const i=new Image();i.onload=()=>{if(used(i))IM[n]=i};i.src='assets/'+n+'.png'});
 function tile(im,f,y){const w=im.width,o=-((cam*f)%w);for(let x=o;x<W;x+=w)g.drawImage(im,Math.round(x),y)}
-[['bl','btn_left'],['br','btn_right'],['bj','btn_jump'],['ba','btn_attack'],['bs','btn_skill'],['bg','btn_guard']].forEach(([id,n])=>{
-  const i=new Image();i.onload=()=>{const b=document.getElementById(id);b.style.backgroundImage='url(assets/'+n+'.png)';b.textContent='';b.classList.add('img')};i.src='assets/'+n+'.png'});
+[['bl','btn_left'],['br','btn_right'],['bj','btn_jump'],['ba','btn_attack'],['bs','btn_skill'],['bq','btn_dash'],['bg','btn_guard']].forEach(([id,n])=>{
+  const i=new Image();i.onload=()=>{if(!used(i))return;const b=document.getElementById(id);b.style.backgroundImage='url(assets/'+n+'.png)';b.textContent='';b.classList.add('img')};i.src='assets/'+n+'.png'});
 
 // ===== pixelfx 特效（https://github.com/patch-gg/pixelfx，MIT）。把它的 src 資料夾複製過來並改名 pixelfx；沒放也能玩 =====
 let PX=null;const PM={},PS=2,pc=document.createElement('canvas');pc.width=W/PS;pc.height=H/PS;const pg=pc.getContext('2d');
@@ -102,7 +108,15 @@ function drawRain(){if(!RN)return;
     RN.idx.forEach((n,j)=>{if(n!==null)g.drawImage(RC[j],Math.round(n*W-cam),0,W,H)});g.globalAlpha=1}
   catch(e){pxMsg('雨天錯誤：'+e.message);RN=null}}
 // 弓兵的箭：pixelfx projectiles/arrow（原地循環的飛行動畫），所有箭共用同一張
-const ACT={slash:1,double:1,cleave:1};let AW=null;const ac=document.createElement('canvas');ac.width=224;ac.height=96;const ag=ac.getContext('2d');
+// 三段連斬改讀取 PixelFX 預先抽出的 12 格 PNG（每格 12 FPS）；缺少圖片時才退回即時 PixelFX。
+const ACT={slash:1,double:1,cleave:1};
+const FXSPR={
+  slash:{src:'assets/attack_slash_pixelfx_12f.png',w:136,h:104,ox:44,oy:92},
+  double:{src:'assets/attack_double_pixelfx_12f.png',w:164,h:108,ox:44,oy:92},
+  cleave:{src:'assets/attack_cleave_pixelfx_12f.png',w:208,h:116,ox:68,oy:96}
+};
+for(const k in FXSPR){const s=FXSPR[k];s.img=new Image();s.ok=false;s.img.onload=()=>{s.ok=s.img.width===s.w*12&&s.img.height===s.h};s.img.onerror=()=>pxMsg('攻擊圖載入失敗：'+s.src);s.img.src=s.src}
+let AW=null;const ac=document.createElement('canvas');ac.width=224;ac.height=96;const ag=ac.getContext('2d');
 function renderArrow(){if(!AW||!AR.length)return;
   try{AW.fx.update(1/60);PX.m.clearFrame(AW.frame);AW.fx.draw(AW.frame);PX.m.composite(AW.frame,AW.img.data,null);ag.putImageData(AW.img,0,0);
     if(!AW.box){const d=AW.img.data;let x2=0,y1=96,y2=0;
@@ -110,24 +124,32 @@ function renderArrow(){if(!AW||!AR.length)return;
       if(x2)AW.box={x:x2,y:(y1+y2)/2}}}
   catch(e){pxMsg('箭矢錯誤：'+e.message);AW=null}}
 function pfx(k,x,y,dir,n){if(!PX||!PM[k])return;if(PF.length>=6){const i=PF.findIndex(f=>f.k!='quake'&&f.k!='boom'&&!f.act);PF.splice(Math.max(0,i),1)}
-  try{if(ACT[k]){
+  try{if(ACT[k]&&FXSPR[k]?.ok){PF.push({k,act:1,sprite:1,age:0,dir:dir<0?-1:1});return}
+    if(ACT[k]){
       // 三段連斬各用一個招式：sword-slash → double-slash → heavy-cleave。跳過出手前的準備動作，只畫劍痕
-      const f=PX.m.createAct(PM[k],{x:W/PS/2,y:(y+DEP)/PS});f.k=k;f.act=1;f.fol=n;f.dir=dir<0?-1:1;
+      const f=PX.m.createAct(PM[k],{x:W/PS/2,y:(y+DEP)/PS});f.k=k;f.act=1;f.dir=dir<0?-1:1;
       const ps=(PM[k].act&&PM[k].act.poses)||[],w0=ps.length?Math.min(0,...ps.map(p=>p[0])):0;
       for(let t=w0;t<0;t+=1/60)f.update(1/60);
       PF.push(f);return}
     const f=PX.m.createFx(PM[k],{x:(x-cam)/PS,y:(y+DEP)/PS,flip:dir<0});f.at=cam;f.k=k;PF.push(f)}catch(e){pxMsg(k+' 錯誤：'+e.message)}}
+function hasCustomAttackFX(){return Object.values(FXSPR).some(s=>s.ok)}
 function drawPF(){if(!PX||!PF.length)return;
-  try{PF.forEach(f=>{f.update(1/60);f.age=(f.age||0)+1/60});PF=PF.filter(f=>f.done?!f.done():f.age<1.5);g.imageSmoothingEnabled=false;
-    PF.forEach(f=>{PX.m.clearFrame(PX.frame);
+  try{PF.forEach(f=>{if(f.sprite)f.age+=1/60;else{f.update(1/60);f.age=(f.age||0)+1/60}});
+    PF=PF.filter(f=>f.sprite?f.age<1:(f.done?!f.done():f.age<1.5));g.imageSmoothingEnabled=false;
+    PF.forEach(f=>{if(f.sprite){
+        const s=FXSPR[f.k],frame=Math.min(11,Math.floor(f.age*12));
+        // PNG 原點沿用 PixelFX meta.origin；2 倍縮放與遊戲內 PixelFX 畫布一致。
+        g.save();g.translate(Math.round(P.x-cam),Math.round(P.y));g.scale(f.dir*2,2);
+        g.drawImage(s.img,frame*s.w,0,s.w,s.h,-s.ox,-s.oy,s.w,s.h);g.restore();return}
+      PX.m.clearFrame(PX.frame);
       if(f.act){f.draw(PX.frame,{body:false,target:false});PX.m.composite(PX.frame,PX.img.data,null);pg.putImageData(PX.img,0,0);
-        g.save();g.translate(Math.round(P.x-cam),f.fol?Math.round(P.y-GY):0);g.scale(f.dir,1);g.drawImage(pc,-W/2,0,W,H);g.restore();return}
+        g.save();g.translate(Math.round(P.x-cam),Math.round(P.y-GY));g.scale(f.dir,1);g.drawImage(pc,-W/2,0,W,H);g.restore();return}
       f.draw(PX.frame);
       PX.m.composite(PX.frame,PX.img.data,null);pg.putImageData(PX.img,0,0);g.drawImage(pc,Math.round(f.at-cam),0,W,H)})}
   catch(e){pxMsg('特效錯誤：'+e.message);PF=[]}}
 function init(){
   PF=[];
-  P={x:100,y:GY,vx:0,vy:0,hp:4,max:4,f:1,atk:0,at:0,g:0,gcd:0,stun:0,sp:100,pf:0,inv:0,gr:1,buf:0,cb:0,cbt:0};hs=0;shk=0;FX=[];cn=0;cnt=0;mu=50;spin=0;kos=0;qa=0;qt=0;
+  P={x:100,y:GY,vx:0,vy:0,hp:4,max:4,f:1,atk:0,at:0,g:0,gcd:0,stun:0,sp:100,pf:0,inv:0,gr:1,buf:0,cb:0,cbt:0,dash:0,dd:1,dcd:0};hs=0;shk=0;FX=[];cn=0;cnt=0;mu=50;spin=0;kos=0;qa=0;qt=0;
   cam=0;sc=0;coins=0;met=0;zone=-1;hx=60;qx=INN;
   AR=[];skillCD=0;skillT=0;
   scn=0;fd=0;fdir=0;mkScene(0);banner=SCN[0].n;bt=180;
@@ -137,10 +159,13 @@ init();
 function say(a,cb){lines=a;li=0;onEnd=cb;st='dialog'}
 function adv(){li++;if(li>=lines.length){st='play';onEnd&&onEnd()}}
 function press(c){
-  if(st=='title'||st=='dead'||st=='win'){if(c=='Space'||c=='Enter'){const t=st=='title';init();st='play';if(t)say([['戰鬥提示','敵人蓄力時頭上會出現「!」，那一瞬間跳開，或舉盾（S／↓／守鈕）。'],['戰鬥提示','連按劍橫掃敵群。藍條滿了按 U／破 施放李靖的無雙技。格擋會震開兩側敵人；剛舉盾就被打中＝彈反，大範圍震暈。']])}return}
+  if(st=='title'||st=='dead'||st=='win'){if(!NAME)return;if(c=='Space'||c=='Enter'){const t=st=='title';init();st='play';if(t)say([['戰鬥提示','敵人蓄力時頭上會出現「!」，那一瞬間跳開，或舉盾（S／↓／守鈕）。'],['戰鬥提示','連按劍橫掃敵群。藍條滿了按 U／破 施放李靖的無雙技。格擋會震開兩側敵人；剛舉盾就被打中＝彈反，大範圍震暈。']])}return}
   if(st=='dialog'){if(c=='Space'||c=='Enter')adv();return}
   if(st!='play')return;
   if((c=='Space'||c=='ArrowUp'||c=='KeyW')&&P.gr&&!P.stun&&!P.g){P.vy=-13.5;P.at=0;P.buf=0}
+  // Q 衝刺：按住方向再按 Q（沒按方向就往面向衝）；約 0.2 秒、衝 130 像素，前段無敵，可穿過突刺與箭
+  if(c=='KeyQ'&&!fdir&&!P.stun&&!P.dash&&P.dcd<=0&&P.sp>=8){const a=((K.ArrowRight||K.KeyD||T.r)?1:0)-((K.ArrowLeft||K.KeyA||T.l)?1:0);
+    P.dd=a||P.f;P.f=P.dd;P.dash=12;P.dcd=50;P.sp-=8;P.g=0;P.at=0;P.buf=0;P.cb=0}
   if((c=='KeyJ'||c=='KeyZ'||c=='KeyK'))P.buf=14;
   if((c=='KeyU'||c=='KeyC')&&mu>=100&&!P.stun){mu=0;spin=50;pfx('boom',P.x,GY,P.f);P.at=0;P.buf=0}
   if((c=='KeyL'||c=='KeyX')&&met>=1&&skillCD<=0){skillCD=300;skillT=26;pfx('cleave',P.x+P.f*140,GY,P.f)}
@@ -158,6 +183,7 @@ document.getElementById('bj').onpointerdown=e=>{e.preventDefault();konami('KeyA'
 document.getElementById('ba').onpointerdown=e=>{e.preventDefault();konami('KeyB');press('KeyJ')};
 document.getElementById('bu').onpointerdown=e=>{e.preventDefault();press('KeyU')};
 document.getElementById('bs').onpointerdown=e=>{e.preventDefault();press('KeyL')};
+document.getElementById('bq').onpointerdown=e=>{e.preventDefault();press('KeyQ')};
 
 function ko(e){sc+=e.boss?500:20;kos++;if(!spin)mu=Math.min(100,mu+4)}
 function sweep(){for(let i=E.length-1;i>=0;i--)if(E[i].hp<=0){ko(E[i]);E.splice(i,1)}}
@@ -200,21 +226,23 @@ function step(){
   const gk=K.KeyS||K.ArrowDown||K.KeyI||T.g;
   // 格擋：按住舉盾（只擋正面）；剛舉起的 10 幀內被打中＝彈反。放開後有短暫硬直，不能連點
   if(P.stun>0){P.stun--;P.g=0}
-  else if(gk&&P.sp>0&&P.gcd<=0&&P.gr){P.g++;P.at=0;P.buf=0;P.cb=0}
+  else if(gk&&!P.dash&&P.sp>0&&P.gcd<=0&&P.gr){P.g++;P.at=0;P.buf=0;P.cb=0}
   else{if(P.g>0)P.gcd=10;P.g=0}
   if(P.gcd>0&&P.g==0)P.gcd--;
   // 三段連斬：可預先輸入；命中判定後可接下一段；格擋與跳躍可隨時取消
   if(P.at>0&&++P.at>(P.cb==3?32:22)){P.at=0;P.cbt=18}
   if(P.at==0&&P.cbt>0&&--P.cbt==0)P.cb=0;
   if(P.buf>0){P.buf--;
-    if(!P.g&&!P.stun&&P.sp>=8&&(P.at==0||(P.at>=11&&P.cb<3))){
-      P.cb=P.cb%3+1;pfx(['slash','double','cleave'][P.cb-1],P.x,GY,ax||P.f,1);P.at=1;P.buf=0;P.cbt=0;swing++;P.sp-=P.cb==3?5:2;if(ax)P.f=ax}}
+    if(!P.g&&!P.stun&&!P.dash&&P.sp>=8&&(P.at==0||(P.at>=11&&P.cb<3))){
+      P.cb=P.cb%3+1;pfx(['slash','double','cleave'][P.cb-1],P.x,GY,ax||P.f);P.at=1;P.buf=0;P.cbt=0;swing++;P.sp-=P.cb==3?5:2;if(ax)P.f=ax}}
   P.atk=P.at==0?0:Math.max(1,15-Math.round(P.at*(P.cb==3?1:1.5)));
   if(!P.g&&!P.at&&P.stun==0)P.sp=Math.min(100,P.sp+.45);
   if(P.pf>0)P.pf--;
-  const spd=P.stun?0:P.g?.35:P.at?.3:1;
-  P.vx=ax*4.2*spd;if(ax&&!P.g&&!P.at&&!P.stun)P.f=ax;
+  const spd=P.stun||P.dash?0:P.g?.35:P.at?.3:1;
+  P.vx=ax*4.2*spd;if(ax&&!P.g&&!P.at&&!P.stun&&!P.dash)P.f=ax;
   P.x=Math.max(20,Math.min(L-20,P.x+P.vx));
+  if(P.dash>0){P.dash--;P.x=Math.max(20,Math.min(L-20,P.x+P.dd*11));if(P.dash>2)P.inv=Math.max(P.inv,3)}
+  if(P.dcd>0)P.dcd--;
   if(P.at>0&&P.at<7)P.x=Math.min(L-20,Math.max(20,P.x+P.f*(P.cb==3?5:2.5)));
   P.vy+=0.7;P.y+=P.vy;
   if(P.y>=GY){P.y=GY;P.vy=0;P.gr=1}else P.gr=0;
@@ -355,7 +383,7 @@ function man(x,y,k,f,a,t,z){
   z=z||1;g.save();g.translate(x-cam,y);g.scale(f*z,z);
   const sp=SPRITES[k];
   if(sp&&sp.ok){const fr=sp.n<2?0:(a>0&&sp.n>2)?sp.n-1:t?(sp.n>2?1+(t>>3)%(sp.n-2):(t>>4)%2):0;
-    g.imageSmoothingEnabled=false;g.drawImage(sp.img,fr*sp.w,0,sp.w,sp.h,-sp.w/2,-sp.h,sp.w,sp.h);g.restore();return}
+    const S=sp.s||1;g.imageSmoothingEnabled=false;g.drawImage(sp.img,fr*sp.w,0,sp.w,sp.h,-sp.w*S/2,-sp.h*S,sp.w*S,sp.h*S);g.restore();return}
   if(k=='hong'){g.strokeStyle='#d96a5f';g.lineWidth=3;g.beginPath();g.moveTo(-3,-58);g.quadraticCurveTo(-20,-56,-24+s,-40);g.stroke()}
   g.fillStyle=COL[k];g.beginPath();g.moveTo(-11,-36);g.lineTo(11,-36);g.lineTo(15+s,0);g.lineTo(-15-s,0);g.fill();
   g.fillStyle='#ead6b8';g.beginPath();g.arc(0,-46,10,0,7);g.fill();
@@ -397,11 +425,14 @@ function draw(){
       const hy=GY+z-(e.boss?118:92);
       if(e.s==1||e.aw>0)label('!',34,e.x-cam,hy,'center','#b3261e');
       else if(e.s==4&&e.st>30)label('暈',24,e.x-cam,hy,'center','#59666e')})});
-  who(hx,DEP-18,'hong',P.f,0,tick);
+  who(hx,DEP-18,'hong',P.f,0,st=='play'&&Math.abs(P.x-P.f*55-hx)>3?tick:0);
   if(met>=1)who(qx,DEP+16,'qiu',qa&&!skillT?(Math.sign(P.x-qx)>0?-1:1):P.f,skillT?Math.min(14,skillT*.6):qa,tick);
-  put(DEP+1,P.x,()=>{if(spin>0||P.inv%8<4||P.pf>0||P.g>0)man(P.x,P.y+DEP,'li',P.f,P.atk,P.vx?tick:0)});
+  put(DEP+1,P.x,()=>{if(!hasCustomAttackFX()){
+    if(P.dash>0){g.globalAlpha=.25;for(let k=3;k>0;k--)man(P.x-P.dd*k*20,P.y+DEP,'li',P.f,0,tick);g.globalAlpha=1}
+    if(spin>0||P.dash>0||P.inv%8<4||P.pf>0||P.g>0)man(P.x,P.y+DEP,'li',P.f,P.atk,P.vx||P.dash?tick:0)
+  }});
   A.sort((m,n)=>m.z-n.z);
-  g.fillStyle='rgba(5,10,14,.35)';A.forEach(o=>{g.beginPath();g.ellipse(o.x-cam,GY+o.z,20*sz(o.z),6*sz(o.z),0,0,7);g.fill()});
+  g.fillStyle='rgba(5,10,14,.35)';A.forEach(o=>{if(hasCustomAttackFX()&&o.z===DEP+1&&o.x===P.x)return;g.beginPath();g.ellipse(o.x-cam,GY+o.z,20*sz(o.z),6*sz(o.z),0,0,7);g.fill()});
   if(SCN[scn].rain)drawRain();
   A.forEach(o=>o.fn());
   g.save();g.translate(0,DEP);
@@ -447,8 +478,16 @@ function draw(){
 }
 let last=0;
 const $=id=>document.getElementById(id);
+// ===== 一進遊戲先輸入暱稱（可沿用上次的），確認後才能開始；成績結束時自動以此名字送出 =====
+let NAME='';try{NAME=(localStorage.getItem('nm')||'').slice(0,12)}catch(e){}
+$('nm').value=NAME;NAME='';
+function join(){const n=$('nm').value.trim().slice(0,12);if(!n){$('nm').focus();return}
+  NAME=n;try{localStorage.setItem('nm',n)}catch(e){}$('join').hidden=true;$('nm').blur()}
+$('ok').onclick=join;$('nm').addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();join()}});
 // ===== 手機：只能橫向玩、全螢幕 =====
-const MOB=matchMedia('(pointer:coarse)').matches;if(MOB)document.body.classList.add('m');
+const MOB=matchMedia('(pointer:coarse)').matches;if(MOB)document.body.classList.add('m','touch');
+// 裝置偵測：電腦（滑鼠／鍵盤）不顯示觸控按鈕；手機直接是觸控版；觸控螢幕筆電第一次用手指碰畫面時才補出按鈕
+addEventListener('pointerdown',e=>{if(e.pointerType=='touch')document.body.classList.add('touch')},true);
 const portrait=()=>MOB&&!DEV.free&&matchMedia('(orientation:portrait)').matches;
 async function goFull(){const d=document.documentElement;
   try{if(!document.fullscreenElement&&d.requestFullscreen)await d.requestFullscreen({navigationUI:'hide'});
@@ -456,12 +495,14 @@ async function goFull(){const d=document.documentElement;
 // 瀏覽器規定全螢幕必須由觸碰觸發，所以橫放後的第一次點擊會進入全螢幕
 if(MOB){addEventListener('pointerup',e=>{if(e.target.tagName!='INPUT'&&!DEV.free)goFull()},true);
   addEventListener('contextmenu',e=>e.preventDefault())}
-function loop(t){requestAnimationFrame(loop);if(t-last<15)return;last=t;
-  if(portrait()){T.l=T.r=T.g=0;return}
-  document.body.dataset.q=met>=1?'1':'0';if(document.body.dataset.st!=st){document.body.dataset.st=st;if(st!='play')T.l=T.r=T.g=0}step();g.setTransform(1,0,0,1,0,0);g.save();if(shk>.5){g.translate((Math.random()-.5)*shk,(Math.random()-.5)*shk);shk*=.8}try{draw()}catch(e){if(g.reset)g.reset();g.setTransform(1,0,0,1,0,0);g.fillStyle='#b3261e';g.font='22px sans-serif';g.fillText('繪圖錯誤：'+e.message,20,40);return}g.restore();
+const STEP=1000/60;let acc=0;  // 遊戲邏輯固定每秒 60 步，和螢幕更新率無關
+function loop(t){requestAnimationFrame(loop);acc+=Math.min(100,t-last);last=t;
+  if(portrait()){T.l=T.r=T.g=0;acc=0;return}
+  if(acc<STEP-1)return;
+  if(document.body.dataset.st!=st){document.body.dataset.st=st;if(st!='play')T.l=T.r=T.g=0}for(;acc>=STEP-1;acc-=STEP)step();g.setTransform(1,0,0,1,0,0);g.save();if(shk>.5){g.translate((Math.random()-.5)*shk,(Math.random()-.5)*shk);shk*=.8}try{draw()}catch(e){if(g.reset)g.reset();g.setTransform(1,0,0,1,0,0);g.fillStyle='#b3261e';g.font='22px sans-serif';g.fillText('繪圖錯誤：'+e.message,20,40);return}g.restore();
   if(fd>0){g.fillStyle='rgba(8,12,16,'+fd+')';g.fillRect(0,0,W,H);if(fdir<0){g.globalAlpha=fd;label(SCN[scn].n,64,W/2,H/2,'center','#f4f6f6');g.globalAlpha=1}}
   if(st!=pst){pst=st;const over=st=='dead'||st=='win';$('end').hidden=!over;
-    if(over){submitted=0;$('row').hidden=false;$('lbm').textContent='';$('nm').value=localStorage.getItem('nm')||'';loadLB()}}}
+    if(over){submitted=0;$('row').hidden=true;$('lbm').textContent='';loadLB();sendScore()}}}
 // ===== 開發者模式：↑↑↓↓←→←→ B A（手機：在畫面上依序滑動，再按「劍」「跳」）=====
 const KC=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','KeyB','KeyA'];let kp=0;
 function konami(c){kp=c==KC[kp]?kp+1:(c==KC[0]?1:0);if(kp==KC.length){kp=0;devPanel()}}
@@ -485,12 +526,12 @@ function devPanel(){DEV.on=1;DEV.used=1;let p=$('dev');if(p){p.hidden=!p.hidden;
   document.body.appendChild(t);setTimeout(()=>t.remove(),2500)}
 async function loadLB(){try{const r=await(await fetch('/api/leaderboard')).json();
   $('lb').replaceChildren(...r.slice(0,10).map(x=>{const it=document.createElement('li');it.textContent=x.name+'　'+x.score+(x.win?' ★':'');return it}))}catch(e){}}
-$('go').onclick=async()=>{const n=$('nm').value.trim().slice(0,12);if(!n||submitted)return;
-  if(DEV.used){$('lbm').textContent='用過開發者模式，成績不送出';return}submitted=1;
-  try{localStorage.setItem('nm',n)}catch(e){}
-  try{const r=await fetch('/api/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,score:sc,win:st=='win'})});
-    if(!r.ok)throw 0;$('row').hidden=true;$('lbm').textContent='已送出，排行榜更新了';loadLB()}
-  catch(e){submitted=0;$('lbm').textContent='送出失敗，請再按一次'}};
+async function sendScore(){if(!NAME||submitted)return;
+  if(DEV.used){$('lbm').textContent='用過開發者模式，成績不送出';return}submitted=1;$('lbm').textContent='送出成績中…';
+  try{const r=await fetch('/api/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:NAME,score:sc,win:st=='win'})});
+    if(!r.ok)throw 0;$('lbm').textContent='成績已送出，排行榜更新了';loadLB()}
+  catch(e){submitted=0;$('row').hidden=false;$('lbm').textContent='送出失敗，請再按一次'}}
+$('go').onclick=sendScore;
 $('again').onclick=()=>{init();st='play'};
 loadLB();
 requestAnimationFrame(loop);
