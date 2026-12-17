@@ -53,6 +53,19 @@ body.m{position:fixed;inset:0;padding:0;overflow:hidden;background:#000;user-sel
 <p>鍵盤：← → 移動　Space 跳　Q 衝刺（按住方向再按，衝刺時短暫無敵）　J 連按三段斬　U 李靖無雙「破陣」（藍條集滿）　S／↓ 格擋震開敵人（剛舉盾被打＝彈反震暈）　L 虯髯客出手（遇到他之後）　對話按 Space／點畫面</p>
 <p id="pxs">特效：</p><h3 style="margin:14px 0 0">排行榜</h3><ol id="lb"></ol>
 <script>
+// ===== 血量制數值（想調難度改這裡）=====
+const HPV={player:100,playerMet:150,   // 李靖血量上限；遇到虯髯客後上限
+  hitSol:15,hitArrow:10,hitBoss:30,    // 受到傷害：士兵、箭、守城將
+  heal:{coin:10,inn:50},               // 每 8 枚錢幣回血、客棧補血
+  solHp:20,solHp2:40,bossHp:480,       // 敵人血量：一般兵、後段兵、守城將
+  dmg:{n:20,fin:40,crit:20,reflect:40,skillU:80,skillUboss:60,qiu:20,spin:40,spinBoss:20}};
+
+// ===== 角色大小（1 = 原大小；只改外觀，不影響判定範圍）=====
+const CS={all:1,      // 全體倍率（會再乘上下面各角色）
+  li:1,hong:1,qiu:1.2,  // 李靖、紅拂、虯髯客
+  sol:1,arc:1,shi:1,  // 士兵（守城將以此為基準再放大 1.5 倍）、弓兵、李世民
+};
+
 const cv=document.getElementById('c'),g=cv.getContext('2d');
 let L=2800;const DEP=30,W=960,H=540,GY=450,INN=800,GATE=1000;  // L 依場景而定（見 SCN 的 len）；客棧、城門縮短
 const FONT='"Noto Serif TC","Songti TC","PMingLiU",serif';
@@ -60,15 +73,26 @@ const K={},T={l:0,r:0,g:0};
 let PF=[],mu=50,spin=0,kos=0,qa=0,qt=0,hs=0,shk=0,FX=[],cn=0,cnt=0,AR=[],skillCD=0,skillT=0,pst='',submitted=0;
 let st='title',P,E,C,cam=0,sc=0,coins=0,lines=[],li=0,onEnd=null,banner='',bt=0,zone=-1,scn=0,fd=0,fdir=0,fnext=0,met=0,swing=0,hx=0,qx=INN,tick=0;
 // 場景：關卡(stage) → 節點(node) → 關卡 → 節點，長度都是 L；走到盡頭漸黑、換場景、漸亮
+// ===== 場景表（順序＝遊戲流程；走到盡頭 → 漸黑 → 下一個）=====
+// t：'tutorial' 教學（沒敵人）／'stage' 關卡（自動生敵人，z=前後半段強度，boss:1 尾端有守將擋路）／'node' 節點（沒敵人，進場回滿血氣）／'end' 結局（走到盡頭就通關）
+// in:1 室內：不畫天空、山、樹，改畫「自己的牆面＋地板」。圖放 assets/bg_<id>.png（寬=len、高=422）和 assets/fl_<id>.png（寬=len、高=118），
+//   沒有圖時畫 c=[牆色,地板色] 的暫代佈景；室內一定要寫 len（圖的寬度要和它一致，server.py 的 INDOOR 也要同步）。
+// 室外：sk=[頂色起,底色起,頂色終,底色終]，走過場景時漸變；rain:1 下雨；len 不寫預設 2800。
 const SCN=[
- {n:'風塵道中',t:'stage',z:[0,1],rain:1,sk:[[43,58,85],[201,170,150],[70,80,110],[225,185,150]]},
- {n:'靈石客棧',t:'node',len:1500,rain:0,sk:[[70,55,75],[232,168,118],[60,48,66],[220,150,105]]},
- {n:'太原官道',t:'stage',z:[1,2],rain:1,boss:1,sk:[[70,85,115],[225,185,150],[150,185,200],[242,232,214]]},
- {n:'太原城門',t:'node',len:1400,rain:0,sk:[[150,185,200],[242,232,214],[160,195,210],[248,238,222]]}];
+ {id:'tutorial',n:'城外・新手教學',t:'tutorial',len:1800,rain:0,sk:[[43,58,85],[201,170,150],[70,80,110],[225,185,150]]},
+ {id:'outskirts',n:'城外',t:'stage',z:[0,0],rain:1,sk:[[43,58,85],[201,170,150],[70,80,110],[225,185,150]]},
+ {id:'yangsu1',n:'楊素府',t:'stage',in:1,len:2400,z:[0,1],c:['#5a3a30','#3a2a24']},
+ {id:'yangsu2',n:'楊素府二樓',t:'node',in:1,len:1400,c:['#6a4a38','#40302a']},
+ {id:'chase',n:'還有追兵？',t:'stage',z:[1,1],rain:1,sk:[[43,50,75],[170,140,130],[60,70,100],[200,160,140]]},
+ {id:'lingshi',n:'靈石客棧',t:'node',in:1,len:1500,c:['#4a3a34','#2e2622']},
+ {id:'taiyuan',n:'太原城外',t:'stage',z:[1,2],rain:1,sk:[[70,85,115],[225,185,150],[150,185,200],[242,232,214]]},
+ {id:'liuwenjing',n:'劉文靜宅',t:'node',in:1,len:1400,c:['#58483a','#382c24']},
+ {id:'tavern',n:'汾陽橋邊小酒樓',t:'node',in:1,len:1500,c:['#6a4838','#3c2c24']},   // 想當關卡就把 t 改成 'stage' 並補上 z:[1,2]、len 即可
+ {id:'capital',n:'京師豪宅',t:'end',in:1,len:1600,c:['#7a5a40','#4a382c']}];
 function mkScene(i){const S=SCN[i];L=S.len||2800;E=[];C=[];
   if(S.t=='stage'){for(let x=520,k=0;x<L-(S.boss?800:260);x+=42+(k*37%30),k++){const z=S.z[x<L*.5?0:1];
-    E.push({x,hp:z?2:1,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:k*7%60,aw:0,t:k*9,gap:52+k%6*7,ar:z>0&&k%11==0,cd:60+k*13%90,v:1.2+z*.25+k%3*.15})}
-    if(S.boss)E.push({x:L-450,hp:24,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:0,aw:0,t:0,boss:1,v:2.1,cd:0})}
+    E.push({x,hp:z?HPV.solHp2:HPV.solHp,mh:z?HPV.solHp2:HPV.solHp,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:k*7%60,aw:0,t:k*9,gap:52+k%6*7,ar:z>0&&k%11==0,cd:60+k*13%90,v:1.2+z*.25+k%3*.15})}
+    if(S.boss)E.push({x:L-450,hp:HPV.bossHp,mh:HPV.bossHp,d:-1,kb:0,sw:0,s:0,st:0,n:0,cdn:0,aw:0,t:0,boss:1,v:2.1,cd:0})}
   for(let x=400;x<L-200;x+=330)C.push({x:x+(x*7%90),y:GY-40-(x%3)*30,got:0})}
 function enterScene(i){scn=i;mkScene(i);P.x=70;P.vx=0;P.vy=0;P.y=GY;cam=0;AR=[];PF=[];FX=[];hx=40;qx=met>=1?20:INN;banner=SCN[i].n;bt=180;
   if(SCN[i].t=='node'){P.hp=P.max;mu=100}}
@@ -83,6 +107,7 @@ function used(im){try{const c=document.createElement('canvas');c.width=im.width;
 for(const k in SPRITES){const s=SPRITES[k];s.img=new Image();s.img.onload=()=>{if(k=='hong'&&s.img.width==32)Object.assign(s,{w:32,h:32,n:1,s:2});s.ok=used(s.img)};s.img.src=s.src}
 // ===== 場景與介面美術：assets/ 裡有對應檔名就自動取代，沒有就用向量版（詳見 assets/README.txt） =====
 const ART=['sky','sun','bg1','bg2','bg3','tree','inn','gate','ground','coin','arrow','heart','heart_empty','dialog','title','dead','win'];
+SCN.forEach(S=>{if(S.in)ART.push('bg_'+S.id,'fl_'+S.id)});
 const IM={};ART.forEach(n=>{const i=new Image();i.onload=()=>{if(used(i))IM[n]=i};i.src='assets/'+n+'.png'});
 function tile(im,f,y){const w=im.width,o=-((cam*f)%w);for(let x=o;x<W;x+=w)g.drawImage(im,Math.round(x),y)}
 [['bl','btn_left'],['br','btn_right'],['bj','btn_jump'],['ba','btn_attack'],['bs','btn_skill'],['bq','btn_dash'],['bg','btn_guard']].forEach(([id,n])=>{
@@ -93,7 +118,7 @@ let PX=null;const PM={},PS=2,pc=document.createElement('canvas');pc.width=W/PS;p
 const PLIST={slash:'melee/sword-slash',cleave:'melee/heavy-cleave',crit:'impacts/blunt-hit',quake:'impacts/ground-slam',double:'melee/double-slash',boom:'explosions/big-explosion'};
 let PD='./pixelfx/';
 import(PD+'core/index.js').catch(()=>import((PD='./src/')+'core/index.js')).then(m=>{PX={m,frame:m.createFrame(pc.width,pc.height),img:new ImageData(pc.width,pc.height)};
-  for(const k in PLIST)import(PD+'fx/'+PLIST[k]+'.js').then(x=>{PM[k]=x;pxMsg('✓'+k)}).catch(e=>pxMsg('✗'+PLIST[k]));
+  for(const k in PLIST)import(PD+'fx/'+PLIST[k]+'.js').then(x=>{PM[k]=x;pxMsg('✓'+k);calibFx()}).catch(e=>pxMsg('✗'+PLIST[k]));
   import(PD+'fx/projectiles/arrow.js').then(x=>{AW={fx:m.createFx(x,{x:112,y:48}),frame:m.createFrame(224,96),img:new ImageData(224,96)};pxMsg('✓arrow')}).catch(e=>pxMsg('✗arrow'));
   import(PD+'fx/weather/rain.js').then(x=>{RN={fx:[0,1].map(()=>m.createFx(x,{x:160,y:160})),frame:m.createFrame(320,180),img:new ImageData(320,180),idx:[null,null]};for(let i=0;i<40;i++)RN.fx[1].update(1/30);pxMsg('✓rain')}).catch(e=>pxMsg('✗rain '+e.message))}).catch(e=>pxMsg('pixelfx 未載入：'+e.message));
 function pxMsg(t){const el=document.getElementById('pxs');el.textContent+=t+'　'}
@@ -108,14 +133,52 @@ function drawRain(){if(!RN)return;
     RN.idx.forEach((n,j)=>{if(n!==null)g.drawImage(RC[j],Math.round(n*W-cam),0,W,H)});g.globalAlpha=1}
   catch(e){pxMsg('雨天錯誤：'+e.message);RN=null}}
 // 弓兵的箭：pixelfx projectiles/arrow（原地循環的飛行動畫），所有箭共用同一張
-// 三段連斬改讀取 PixelFX 預先抽出的 12 格 PNG（每格 12 FPS）；缺少圖片時才退回即時 PixelFX。
+// 李靖三段連斬的「正式攻擊動畫」：assets/attack_*_pixelfx_12f.png，橫向 n 格，每格 w×h，朝右。
+// 以 12fps 播放（整招 n/12 秒），並沿用 PixelFX 招式自己的「打擊頓挫」（act.hits 的 t／stop，例如揮砍 0.06 秒時停 0.14 秒），
+// 角色與即時劍痕停在同一刻；遊戲本身的 hs 頓挫期間動畫也一起停。
+// ox,oy = 腳底原點在單格裡的座標（原本是對齊 PixelFX 的原點）；換成純角色圖時，腳底站在這個點就會對準。
+// 圖片寬度只要能被 n 整除就會自動採用實際格寬／高；沒有這張圖時，退回 li.png 的攻擊格。
 const ACT={slash:1,double:1,cleave:1};
 const FXSPR={
-  slash:{src:'assets/attack_slash_pixelfx_12f.png',w:136,h:104,ox:44,oy:92},
-  double:{src:'assets/attack_double_pixelfx_12f.png',w:164,h:108,ox:44,oy:92},
-  cleave:{src:'assets/attack_cleave_pixelfx_12f.png',w:208,h:116,ox:68,oy:96}
+  slash:{src:'assets/attack_slash_pixelfx_12f.png',n:12,w:136,h:104,ox:44,oy:92},
+  double:{src:'assets/attack_double_pixelfx_12f.png',n:12,w:164,h:108,ox:44,oy:92},
+  cleave:{src:'assets/attack_cleave_pixelfx_12f.png',n:12,w:208,h:116,ox:68,oy:96}
 };
-for(const k in FXSPR){const s=FXSPR[k];s.img=new Image();s.ok=false;s.img.onload=()=>{s.ok=s.img.width===s.w*12&&s.img.height===s.h};s.img.onerror=()=>pxMsg('攻擊圖載入失敗：'+s.src);s.img.src=s.src}
+for(const k in FXSPR){const s=FXSPR[k];s.img=new Image();s.ok=false;
+  s.img.onload=()=>{if(s.img.width%s.n||!s.img.height){pxMsg('攻擊圖寬度不是 '+s.n+' 的倍數，已忽略：'+s.src);return}
+    const w=s.img.width/s.n,h=s.img.height;if(w!=s.w||h!=s.h)pxMsg(s.src+' 格尺寸 '+w+'x'+h+'（原 '+s.w+'x'+s.h+'），原點仍是 ('+s.ox+','+s.oy+')');
+    s.w=w;s.h=h;s.ok=true;calibFx()};
+  s.img.onerror=()=>pxMsg('攻擊圖載入失敗：'+s.src);s.img.src=s.src}
+// ===== 自動校準：以即時 PixelFX 為標準，量出攻擊圖原點 (ox,oy) 的誤差並修正 =====
+// 做法：把即時特效每 0.05 秒的畫面，和攻擊圖每一格的不透明點做比對（±4 像素內），取相似度最高的位移，
+// 位移 (sx,sy) 代表「攻擊圖要往右/下移多少 fx 像素才會和即時特效重疊」，所以 ox-=sx、oy-=sy。
+function fxOffset(spr,s,lives,cw,ch,cx0,cy0,R){let best={d:0};
+  for(const L of lives)for(let j=0;j<spr.length;j++){const a=spr[j];if(a.length<80)continue;
+    for(let sy=-R;sy<=R;sy++)for(let sx=-R;sx<=R;sx++){let o=0;
+      for(let q=0;q<a.length;q+=2){const X=cx0-s.ox+sx+a[q],Y=cy0-s.oy+sy+a[q+1];if(X>=0&&X<cw&&Y>=0&&Y<ch&&L.mask[Y*cw+X])o++}
+      const d=2*o/(a.length/2+L.n);if(d>best.d)best={d,sx,sy,j}}}
+  return best}
+function calibFx(){
+  if(!PX)return;
+  for(const k in FXSPR){const s=FXSPR[k];if(!s.ok||!PM[k]||s.cal)continue;s.cal=1;
+    try{
+      const cw=pc.width,ch=pc.height,cx0=W/PS/2,cy0=(GY+DEP)/PS;
+      const tc=document.createElement('canvas');tc.width=s.img.width;tc.height=s.h;const tg=tc.getContext('2d');tg.drawImage(s.img,0,0);
+      const sd=tg.getImageData(0,0,tc.width,tc.height).data,spr=[];
+      for(let j=0;j<s.n;j++){const a=[];for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++)if(sd[(y*tc.width+j*s.w+x)*4+3]>40)a.push(x,y);spr.push(Int32Array.from(a))}
+      const fr=PX.m.createFrame(cw,ch),im=new ImageData(cw,ch),f=PX.m.createAct(PM[k],{x:cx0,y:cy0});
+      const ps=(PM[k].act&&PM[k].act.poses)||[],w0=ps.length?Math.min(0,...ps.map(p=>p[0])):0;
+      for(let t=w0;t<0;t+=1/60)f.update(1/60);
+      const lives=[];
+      for(let i=0;i<72;i++){f.update(1/60);if(i%3)continue;
+        PX.m.clearFrame(fr);f.draw(fr,{body:false,target:false});PX.m.composite(fr,im.data,null);
+        const mask=new Uint8Array(cw*ch);let n=0;for(let p=0;p<cw*ch;p++)if(im.data[p*4+3]>40){mask[p]=1;n++}
+        if(n>=20)lives.push({mask,n})}
+      const b=fxOffset(spr,s,lives,cw,ch,cx0,cy0,4);
+      if(b.d>=.5){const ox0=s.ox,oy0=s.oy;s.ox-=b.sx;s.oy-=b.sy;
+        pxMsg('校準 '+k+'：ox '+ox0+'→'+s.ox+'、oy '+oy0+'→'+s.oy+'（相似度 '+b.d.toFixed(2)+'）')}
+      else pxMsg('校準 '+k+'：相似度太低（'+b.d.toFixed(2)+'），維持原設定')
+    }catch(e){pxMsg('校準 '+k+' 失敗：'+e.message)}}}
 let AW=null;const ac=document.createElement('canvas');ac.width=224;ac.height=96;const ag=ac.getContext('2d');
 function renderArrow(){if(!AW||!AR.length)return;
   try{AW.fx.update(1/60);PX.m.clearFrame(AW.frame);AW.fx.draw(AW.frame);PX.m.composite(AW.frame,AW.img.data,null);ag.putImageData(AW.img,0,0);
@@ -123,8 +186,12 @@ function renderArrow(){if(!AW||!AR.length)return;
       for(let i=3;i<d.length;i+=4)if(d[i]>200){const x=(i>>2)%224,y=(i>>2)/224|0;x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y)}
       if(x2)AW.box={x:x2,y:(y1+y2)/2}}}
   catch(e){pxMsg('箭矢錯誤：'+e.message);AW=null}}
-function pfx(k,x,y,dir,n){if(!PX||!PM[k])return;if(PF.length>=6){const i=PF.findIndex(f=>f.k!='quake'&&f.k!='boom'&&!f.act);PF.splice(Math.max(0,i),1)}
-  try{if(ACT[k]&&FXSPR[k]?.ok){PF.push({k,act:1,sprite:1,age:0,dir:dir<0?-1:1});return}
+// m=1 代表李靖自己的三段連斬。有攻擊圖時，劍痕特效仍由即時 PixelFX 畫（可在開發者面板關掉）；身體由 curAtk() 負責
+function pfx(k,x,y,dir,m){
+  if(!PX||!PM[k])return;
+  if(m&&FXSPR[k]?.ok&&DEV.pngonly)return;
+  if(PF.length>=6){const i=PF.findIndex(f=>f.k!='quake'&&f.k!='boom'&&!f.act);PF.splice(Math.max(0,i),1)}
+  try{
     if(ACT[k]){
       // 三段連斬各用一個招式：sword-slash → double-slash → heavy-cleave。跳過出手前的準備動作，只畫劍痕
       const f=PX.m.createAct(PM[k],{x:W/PS/2,y:(y+DEP)/PS});f.k=k;f.act=1;f.dir=dir<0?-1:1;
@@ -132,15 +199,21 @@ function pfx(k,x,y,dir,n){if(!PX||!PM[k])return;if(PF.length>=6){const i=PF.find
       for(let t=w0;t<0;t+=1/60)f.update(1/60);
       PF.push(f);return}
     const f=PX.m.createFx(PM[k],{x:(x-cam)/PS,y:(y+DEP)/PS,flip:dir<0});f.at=cam;f.k=k;PF.push(f)}catch(e){pxMsg(k+' 錯誤：'+e.message)}}
-function hasCustomAttackFX(){return Object.values(FXSPR).some(s=>s.ok)}
+// 李靖的攻擊動畫時鐘：揮劍時 P.ak=招式、P.ae=0，之後每個邏輯步 +1/60 秒（遊戲頓挫 hs 時不走）。
+// atkTime 把 PixelFX 招式的打擊頓挫（每個 hit 在 t 秒停 stop 秒）扣掉，得到「動畫時間」。
+const AFPS=12;
+function atkTime(k,e){let sh=0;const hs_=((PM[k]&&PM[k].act&&PM[k].act.hits)||[{t:.06,stop:.14}]).slice().sort((a,b)=>a.t-b.t);
+  for(const h of hs_){const r=e-sh;if(r>h.t)sh+=Math.min(h.stop||0,r-h.t)}return e-sh}
+// 目前要不要畫攻擊圖（沒有就回傳 null，由 li.png 畫）
+function curAtk(){if(P.ae<0)return null;const s=FXSPR[P.ak];if(!s||!s.ok)return null;
+  const t=atkTime(P.ak,P.ae);return t<s.n/AFPS?{s,fr:Math.floor(t*AFPS)}:null}
+function drawAtkSprite(a){const s=a.s;
+  g.save();g.translate(Math.round(P.x-cam),Math.round(P.y+DEP));g.scale(P.f*2,2);g.imageSmoothingEnabled=false;
+  g.drawImage(s.img,a.fr*s.w,0,s.w,s.h,-s.ox,-s.oy,s.w,s.h);g.restore()}
 function drawPF(){if(!PX||!PF.length)return;
-  try{PF.forEach(f=>{if(f.sprite)f.age+=1/60;else{f.update(1/60);f.age=(f.age||0)+1/60}});
-    PF=PF.filter(f=>f.sprite?f.age<1:(f.done?!f.done():f.age<1.5));g.imageSmoothingEnabled=false;
-    PF.forEach(f=>{if(f.sprite){
-        const s=FXSPR[f.k],frame=Math.min(11,Math.floor(f.age*12));
-        // PNG 原點沿用 PixelFX meta.origin；2 倍縮放與遊戲內 PixelFX 畫布一致。
-        g.save();g.translate(Math.round(P.x-cam),Math.round(P.y));g.scale(f.dir*2,2);
-        g.drawImage(s.img,frame*s.w,0,s.w,s.h,-s.ox,-s.oy,s.w,s.h);g.restore();return}
+  try{if(hs<=0)PF.forEach(f=>{f.update(1/60);f.age=(f.age||0)+1/60});   // 打擊頓挫時特效一起停
+    PF=PF.filter(f=>f.done?!f.done():f.age<1.5);g.imageSmoothingEnabled=false;
+    PF.forEach(f=>{
       PX.m.clearFrame(PX.frame);
       if(f.act){f.draw(PX.frame,{body:false,target:false});PX.m.composite(PX.frame,PX.img.data,null);pg.putImageData(PX.img,0,0);
         g.save();g.translate(Math.round(P.x-cam),Math.round(P.y-GY));g.scale(f.dir,1);g.drawImage(pc,-W/2,0,W,H);g.restore();return}
@@ -149,19 +222,34 @@ function drawPF(){if(!PX||!PF.length)return;
   catch(e){pxMsg('特效錯誤：'+e.message);PF=[]}}
 function init(){
   PF=[];
-  P={x:100,y:GY,vx:0,vy:0,hp:4,max:4,f:1,atk:0,at:0,g:0,gcd:0,stun:0,sp:100,pf:0,inv:0,gr:1,buf:0,cb:0,cbt:0,dash:0,dd:1,dcd:0};hs=0;shk=0;FX=[];cn=0;cnt=0;mu=50;spin=0;kos=0;qa=0;qt=0;
+  P={x:100,y:GY,vx:0,vy:0,hp:HPV.player,max:HPV.player,f:1,atk:0,at:0,g:0,gcd:0,stun:0,sp:100,pf:0,inv:0,gr:1,buf:0,cb:0,cbt:0,dash:0,dd:1,dcd:0,ak:'',ae:-1};hs=0;shk=0;FX=[];cn=0;cnt=0;mu=50;spin=0;kos=0;qa=0;qt=0;
   cam=0;sc=0;coins=0;met=0;zone=-1;hx=60;qx=INN;
   AR=[];skillCD=0;skillT=0;
   scn=0;fd=0;fdir=0;mkScene(0);banner=SCN[0].n;bt=180;
 }
 init();
 
+let tk=null;
+function talkQiu(){met=1;P.vx=0;
+  say([
+      ['虯髯客','（倚著馬鞍梳頭，一把虯髯如戟）這位兄台，可是李靖？聽說你認得一位奇人。'],
+      ['李靖','天下將亂，人心思定。太原有位李世民，氣度非常人。'],
+      ['虯髯客','好！帶我去看看。他若真是真命天子，我自有打算。'],
+      ['紅拂','三人同行！按 L，讓虯髯大哥替你清路。']
+    ],()=>{P.max=HPV.playerMet;P.hp=Math.min(P.max,P.hp+HPV.heal.inn)})}
+function talkShi(){met=2;P.vx=0;
+  say([
+      ['李世民','（立於城門前，神色安然）遠道而來，未能遠迎。'],
+      ['虯髯客','（凝視良久，長嘆）此真天子也。我本想逐鹿中原，今日方知天命不可強奪。'],
+      ['虯髯客','李兄，我的家產盡數贈你，好好輔佐真主。我往海外去了。']
+    ],()=>{sc+=500+Math.round(P.hp*4);st='win'})}
 function say(a,cb){lines=a;li=0;onEnd=cb;st='dialog'}
 function adv(){li++;if(li>=lines.length){st='play';onEnd&&onEnd()}}
 function press(c){
-  if(st=='title'||st=='dead'||st=='win'){if(!NAME)return;if(c=='Space'||c=='Enter'){const t=st=='title';init();st='play';if(t)say([['戰鬥提示','敵人蓄力時頭上會出現「!」，那一瞬間跳開，或舉盾（S／↓／守鈕）。'],['戰鬥提示','連按劍橫掃敵群。藍條滿了按 U／破 施放李靖的無雙技。格擋會震開兩側敵人；剛舉盾就被打中＝彈反，大範圍震暈。']])}return}
-  if(st=='dialog'){if(c=='Space'||c=='Enter')adv();return}
+  if(st=='title'||st=='dead'||st=='win'){if(!NAME)return;if(c=='Space'||c=='Enter'){init();st='play'}return}
+  if(st=='dialog'){if(c=='Space'||c=='Enter'||c=='KeyE')adv();return}
   if(st!='play')return;
+  if(c=='KeyE'&&tk&&!P.stun&&!fdir){tk.fn();return}
   if((c=='Space'||c=='ArrowUp'||c=='KeyW')&&P.gr&&!P.stun&&!P.g){P.vy=-13.5;P.at=0;P.buf=0}
   // Q 衝刺：按住方向再按 Q（沒按方向就往面向衝）；約 0.2 秒、衝 130 像素，前段無敵，可穿過突刺與箭
   if(c=='KeyQ'&&!fdir&&!P.stun&&!P.dash&&P.dcd<=0&&P.sp>=8){const a=((K.ArrowRight||K.KeyD||T.r)?1:0)-((K.ArrowLeft||K.KeyA||T.l)?1:0);
@@ -175,7 +263,9 @@ addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;konami(e.code
   if(!K[e.code])press(e.code);K[e.code]=1;
 });
 addEventListener('keyup',e=>K[e.code]=0);
-cv.onpointerdown=()=>{if(st=='title'||st=='dialog')press('Enter')};
+cv.onpointerdown=e=>{if(st=='title'||st=='dialog'){press('Enter');return}
+  if(st=='play'&&tk){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width+cam,y=(e.clientY-r.top)*H/r.height;
+    if(Math.abs(x-tk.x)<90&&y>GY-200&&y<GY-60)press('KeyE')}};
 [['bl','l'],['br','r'],['bg','g']].forEach(([id,k])=>{const b=document.getElementById(id);
   b.onpointerdown=e=>{T[k]=1;e.preventDefault()};
   b.onpointerup=b.onpointerleave=b.onpointercancel=()=>T[k]=0});
@@ -198,7 +288,7 @@ function burst(big){
     else if(!e.boss){e.s=4;e.st=Math.max(e.st,18);e.aw=0}});
   fx(P.x,P.y-36,R,big?18:10);hs=big?9:4;shk=big?12:5;
 }
-const DEV={on:0,god:0,mu:0,free:0,used:0};
+const DEV={on:0,god:0,mu:0,free:0,pngonly:0,used:0};
 function hurt(n,fx_,cost){
   if(DEV.god)return 0;
   if(P.inv>0)return -1;
@@ -220,6 +310,7 @@ function step(){
     return}
   if(DEV.mu)mu=100;
   if(hs>0){hs--;return}
+  if(P.ae>=0){P.ae+=1/60;if(P.at==0&&(P.vx||P.dash>0||P.g>0||P.stun>0||P.y<GY))P.ae=-1}   // 攻擊動畫計時；攻擊結束後一動就取消
   if(cnt>0&&--cnt==0)cn=0;
   FX=FX.filter(f=>--f.t>0);
   const ax=((K.ArrowRight||K.KeyD||T.r)?1:0)-((K.ArrowLeft||K.KeyA||T.l)?1:0);
@@ -234,7 +325,7 @@ function step(){
   if(P.at==0&&P.cbt>0&&--P.cbt==0)P.cb=0;
   if(P.buf>0){P.buf--;
     if(!P.g&&!P.stun&&!P.dash&&P.sp>=8&&(P.at==0||(P.at>=11&&P.cb<3))){
-      P.cb=P.cb%3+1;pfx(['slash','double','cleave'][P.cb-1],P.x,GY,ax||P.f);P.at=1;P.buf=0;P.cbt=0;swing++;P.sp-=P.cb==3?5:2;if(ax)P.f=ax}}
+      P.cb=P.cb%3+1;P.ak=['slash','double','cleave'][P.cb-1];P.ae=0;pfx(P.ak,P.x,GY,ax||P.f,1);P.at=1;P.buf=0;P.cbt=0;swing++;P.sp-=P.cb==3?5:2;if(ax)P.f=ax}}
   P.atk=P.at==0?0:Math.max(1,15-Math.round(P.at*(P.cb==3?1:1.5)));
   if(!P.g&&!P.at&&P.stun==0)P.sp=Math.min(100,P.sp+.45);
   if(P.pf>0)P.pf--;
@@ -262,7 +353,7 @@ function step(){
     }else if(e.s==1){e.d=face;if(--e.st<=0){e.s=2;e.st=8;e.hit=0}}
     else if(e.s==2){e.x+=e.d*3;
       if(!e.hit&&Math.sign(P.x-e.x)==e.d&&Math.abs(P.x-e.x)<(e.boss?100:e.gap+12)&&P.y>GY-90){
-        e.hit=1;const r=hurt(e.boss?2:1,e.x,e.boss?40:28);if(r==2){e.s=4;e.st=75;e.kb=-e.d*4}}
+        e.hit=1;const r=hurt(e.boss?HPV.hitBoss:HPV.hitSol,e.x,e.boss?40:28);if(r==2){e.s=4;e.st=75;e.kb=-e.d*4}}
       if(e.s==2&&--e.st<=0){e.s=3;e.st=e.boss?26:32}}
     else if(e.s==3){if(--e.st<=0){e.s=0;e.cdn=16}}
     else{
@@ -272,7 +363,7 @@ function step(){
     }
     // 玩家命中：一般攻擊可打斷小兵；守城將蓄力時只有第三段能打斷
     if(swung&&e.sw!=swing&&Math.abs(e.x-(P.x+P.f*(fin?52:45)))<(fin?72:48)&&P.y>GY-90){
-      e.sw=swing;const crit=e.s==3||(e.s==4&&e.open);e.hp-=(fin?2:1)+(crit?1:0);
+      e.sw=swing;const crit=e.s==3||(e.s==4&&e.open);e.hp-=(fin?HPV.dmg.fin:HPV.dmg.n)+(crit?HPV.dmg.crit:0);
       if(!e.boss||e.s!=1||fin){if(!(e.s==4&&e.open))e.open=0;e.st=Math.max(e.s==4?e.st:0,fin?34:22);e.s=4;e.kb=P.f*(fin?14:3);e.aw=0}else e.kb=P.f;
       fx(e.x,GY-40,fin?46:26,9);if(fin&&hs<6)pfx('crit',e.x,GY,P.f);hs=Math.max(hs,fin?6:2);shk=fin?9:3;cn++;cnt=100;
       if(e.hp<=0){E.splice(i,1);ko(e);continue}
@@ -280,20 +371,20 @@ function step(){
   }
   // coins
   C.forEach(c=>{if(!c.got&&Math.abs(P.x-c.x)<30&&Math.abs(P.y-40-c.y)<50){
-    c.got=1;sc+=10;coins++;if(coins%8==0&&P.hp<P.max)P.hp++}});
+    c.got=1;sc+=10;coins++;if(coins%8==0&&P.hp<P.max)P.hp=Math.min(P.max,P.hp+HPV.heal.coin)}});
   // arrows：可格擋；完美格擋會把箭彈回去傷敵
   AR=AR.filter(a=>{a.x+=a.vx;
     if(Math.abs(a.x-P.x)>900)return 0;
-    if(a.fr){const t=E.find(e=>Math.abs(a.x-e.x)<26);if(t){t.hp-=2;if(t.s!=1){t.s=4;t.st=20}return 0}return 1}
+    if(a.fr){const t=E.find(e=>Math.abs(a.x-e.x)<26);if(t){t.hp-=HPV.dmg.reflect;if(t.s!=1){t.s=4;t.st=20}return 0}return 1}
     if(swung&&Math.abs(a.x-(P.x+P.f*42))<40){sc+=5;return 0}
-    if(Math.abs(a.x-P.x)<14&&P.y>GY-40){const r=hurt(1,a.x,15);if(r==2){a.vx*=-1.3;a.fr=1;return 1}if(r!=-1)return 0}
+    if(Math.abs(a.x-P.x)<14&&P.y>GY-40){const r=hurt(HPV.hitArrow,a.x,15);if(r==2){a.vx*=-1.3;a.fr=1;return 1}if(r!=-1)return 0}
     return 1});
   for(let i=E.length-1;i>=0;i--)if(E[i].hp<=0){ko(E[i]);E.splice(i,1)}
   // 虯髯客出手：衝到前方橫掃，傷害範圍內所有敵人並擊落箭矢
   if(skillCD>0)skillCD--;
   if(skillT>0){skillT--;
     if(skillT==14){const cx=P.x+P.f*140;
-      E.forEach(e=>{if(Math.abs(e.x-cx)<190){e.hp-=e.boss?3:4;e.kb=P.f*16;e.s=4;e.st=30;e.aw=0}});
+      E.forEach(e=>{if(Math.abs(e.x-cx)<190){e.hp-=e.boss?HPV.dmg.skillUboss:HPV.dmg.skillU;e.kb=P.f*16;e.s=4;e.st=30;e.aw=0}});
       for(let i=E.length-1;i>=0;i--)if(E[i].hp<=0){ko(E[i]);E.splice(i,1)}
       AR=AR.filter(a=>Math.abs(a.x-cx)>190)}}
   // followers
@@ -304,46 +395,81 @@ function step(){
     const goal=skillT>0?P.x+P.f*130:t?t.x-(Math.sign(t.x-qx)||1)*45:P.x-P.f*105;
     qx+=skillT>0?(goal-qx)*.3:Math.max(-6,Math.min(6,goal-qx));
     if(!skillT&&!qt&&t&&Math.abs(t.x-qx)<75){qt=40;qa=14;
-      E.forEach(e=>{if(!e.boss&&Math.abs(e.x-qx)<80){e.hp-=1;e.kb=(Math.sign(e.x-qx)||1)*7;e.s=4;e.st=20;e.aw=0}});
+      E.forEach(e=>{if(!e.boss&&Math.abs(e.x-qx)<80){e.hp-=HPV.dmg.qiu;e.kb=(Math.sign(e.x-qx)||1)*7;e.s=4;e.st=20;e.aw=0}});
       fx(t.x,GY-40,40,9);sweep()}
   }
   // 李靖無雙「破陣」：旋身連斬兩側，期間無敵
   if(spin>0){P.inv=Math.max(P.inv,20);
-    if(spin%10==0){E.forEach(e=>{const d=e.x-P.x;if(Math.abs(d)<210){e.hp-=e.boss?1:2;e.kb=(Math.sign(d)||1)*8;if(!e.boss){e.s=4;e.st=24;e.aw=0}}});
+    if(spin%10==0){E.forEach(e=>{const d=e.x-P.x;if(Math.abs(d)<210){e.hp-=e.boss?HPV.dmg.spinBoss:HPV.dmg.spin;e.kb=(Math.sign(d)||1)*8;if(!e.boss){e.s=4;e.st=24;e.aw=0}}});
       AR=AR.filter(a=>Math.abs(a.x-P.x)>210);fx(P.x,P.y-36,210,12);shk=8;sweep()}
     spin--}
   if(bt>0)bt--;
   cam=Math.max(0,Math.min(L-W,P.x-W*.4));
   // story events
-  if(scn==1&&met==0&&P.x>INN-120){
-    met=1;P.vx=0;
-    say([
-      ['虯髯客','（倚著馬鞍梳頭，一把虯髯如戟）這位兄台，可是李靖？聽說你認得一位奇人。'],
-      ['李靖','天下將亂，人心思定。太原有位李世民，氣度非常人。'],
-      ['虯髯客','好！帶我去看看。他若真是真命天子，我自有打算。'],
-      ['紅拂','三人同行！按 L，讓虯髯大哥替你清路。']
-    ],()=>{P.max=6;P.hp=Math.min(P.max,P.hp+2)});
-  }
-  if(!fdir&&scn<3&&P.x>=L-50&&!E.some(e=>e.boss)&&!(scn==1&&met==0)){fdir=1;fnext=scn+1}
-  if(scn==3&&met==1&&P.x>GATE-140){
-    met=2;
-    say([
-      ['李世民','（立於城門前，神色安然）遠道而來，未能遠迎。'],
-      ['虯髯客','（凝視良久，長嘆）此真天子也。我本想逐鹿中原，今日方知天命不可強奪。'],
-      ['虯髯客','李兄，我的家產盡數贈你，好好輔佐真主。我往海外去了。']
-    ],()=>{sc+=500+P.hp*100;st='win'});
-  }
+  // 可對話對象：走近才出現提示，按 E（手機點提示）才開始對話
+  tk=null;
+  // （目前沒有可對話對象；之後在這裡加：if(SCN[scn].id=='yangsu2'&&...)tk={x:..., fn:...}）
+  {const S=SCN[scn];
+   if(!fdir&&P.x>=L-50&&!E.some(e=>e.boss)){
+     if(S.t=='end'){if(st=='play'){sc+=500+Math.round(P.hp*4);st='win'}}   // 結局：走到盡頭即通關
+     else if(scn<SCN.length-1){fdir=1;fnext=scn+1}}}
 }
 
 // ---------- drawing ----------
 function mix(a,b,t){return a.map((v,i)=>Math.round(v+(b[i]-v)*t))}
 function rgb(a){return 'rgb('+a.join(',')+')'}
-function drawBG(){g.imageSmoothingEnabled=false;
+// ---------- 像素風程式天空（沒有 assets/sky.png 時使用）----------
+// 低解析度畫布(240x113) → 最近鄰放大 4 倍。漸層分成 SKL 階色帶，色帶交界用 Bayer 抖色。
+// 顏色直接吃 SCN[].sk（頂/底色隨場景進度 p 漸變），星星隨天色變暗自動浮現。
+const SKP=4,SW=W/SKP,SH=Math.ceil(GY/SKP),SKL=8,SKB=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const skc=document.createElement('canvas');skc.width=SW;skc.height=SH;const skg=skc.getContext('2d');
+const skb=document.createElement('canvas');skb.width=SW;skb.height=SH;const skbg=skb.getContext('2d'),skI=skbg.createImageData(SW,SH);
+const STARS=Array.from({length:60},(_,i)=>({x:(i*97+13)%SW,y:(i*53+7)%Math.floor(SH*.6),ph:i*1.7,big:i%6==0}));
+const CLOUDS=[[20,14,1],[95,28,1.3],[160,10,.8],[205,34,1.1],[55,44,.9]];
+let skKey='';
+function drawSky(top,bot,p){
+  const key=top+'|'+bot;
+  if(key!=skKey){skKey=key;const d=skI.data,cl=[];
+    for(let b=0;b<=SKL;b++)cl.push(mix(top,bot,b/SKL));
+    for(let y=0;y<SH;y++){const v=y/(SH-1)*SKL,f=v%1,fq=Math.min(1,Math.max(0,(f-.55)/.45));
+      for(let x=0;x<SW;x++){
+        const b=Math.min(SKL,Math.floor(v)+(fq>(SKB[(y&3)*4+(x&3)]+.5)/16?1:0)),c=cl[b],i=(y*SW+x)*4;
+        d[i]=c[0];d[i+1]=c[1];d[i+2]=c[2];d[i+3]=255}}
+    skbg.putImageData(skI,0,0)}
+  const t=performance.now()/1000,lum=top[0]*.3+top[1]*.59+top[2]*.11,dark=Math.min(1,Math.max(0,(120-lum)/60));
+  skg.drawImage(skb,0,0);
+  // 星星
+  if(dark>0)STARS.forEach(s=>{const a=dark*(.45+.55*Math.sin(t*2+s.ph));if(a<=.05)return;
+    skg.fillStyle='rgba(255,250,225,'+a.toFixed(2)+')';skg.fillRect(s.x,s.y,1,1);
+    if(s.big){skg.fillRect(s.x-1,s.y,3,1);skg.fillRect(s.x,s.y-1,1,3)}});
+  // 太陽／月亮（像素圓）
+  const sx=Math.round((740-p*120)/SKP),sy=Math.round((120+p*20)/SKP),R=9;
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const r=dx*dx+dy*dy;
+    if(r<=R*R){skg.fillStyle=r>(R-2)*(R-2)?'rgba(248,244,232,.55)':'rgba(248,244,232,.95)';skg.fillRect(sx+dx,sy+dy,1,1)}
+    else if(r<=(R+3)*(R+3)){skg.fillStyle='rgba(248,244,232,'+(.1+.08*((dx+dy)&1))+')';skg.fillRect(sx+dx,sy+dy,1,1)}}
+  // 像素雲（慢慢飄，隨鏡頭微視差）
+  const cc=mix(bot,[255,255,255],.4);skg.fillStyle='rgba('+cc.join(',')+','+(.55-.3*dark).toFixed(2)+')';
+  CLOUDS.forEach(([cx,cy,sc],i)=>{const w=Math.round(10*sc),x=Math.round(((cx-cam*.02/SKP-t*(.6+i*.15))%(SW+30)+SW+30)%(SW+30))-15;
+    skg.fillRect(x+2,cy,w-4,1);skg.fillRect(x,cy+1,w,1);skg.fillRect(x+1,cy+2,w-2,1)});
+  g.imageSmoothingEnabled=false;g.drawImage(skc,0,0,W,SH*SKP);
+  g.fillStyle=rgb(bot);g.fillRect(0,SH*SKP,W,H-SH*SKP);
+}
+// 室內：牆面與地板都是這個場景自己的圖（整張場景寬、隨鏡頭 1:1 捲動）；沒圖時畫暫代佈景
+function drawRoom(S){g.imageSmoothingEnabled=false;
+  const bg=IM['bg_'+S.id],fl=IM['fl_'+S.id],fy=GY-28;
+  if(bg)tile(bg,1,0);else{g.fillStyle=S.c[0];g.fillRect(0,0,W,fy);
+    g.fillStyle='rgba(0,0,0,.14)';for(let x=-(cam%160)-160;x<W;x+=160)g.fillRect(x,0,6,fy);
+    g.fillStyle='rgba(0,0,0,.28)';g.fillRect(0,fy-26,W,26)}
+  if(fl)tile(fl,1,fy);else{g.fillStyle=S.c[1];g.fillRect(0,fy,W,H-fy);
+    g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=2;g.beginPath();
+    [0,30,68,120].forEach(d=>{g.moveTo(0,fy+d);g.lineTo(W,fy+d)});
+    for(let x=-(cam%140)-140;x<W+140;x+=140){g.moveTo(x,fy);g.lineTo(W/2+(x-W/2)*1.6,H)}g.stroke()}
+  if(!bg||!fl){g.globalAlpha=.4;label('室內・'+S.n+'（空場景）',40,W/2,190,'center','#f4f6f6');g.globalAlpha=1}}
+function drawBG(){if(SCN[scn].in){drawRoom(SCN[scn]);return}g.imageSmoothingEnabled=false;
   const p=cam/(L-W);
   const sk=SCN[scn].sk,top=mix(sk[0],sk[2],p),bot=mix(sk[1],sk[3],p);
-  const gr=g.createLinearGradient(0,0,0,GY);gr.addColorStop(0,rgb(top));gr.addColorStop(1,rgb(bot));
-  if(IM.sky)g.drawImage(IM.sky,0,0,W,H);else{g.fillStyle=gr;g.fillRect(0,0,W,H)}
-  if(IM.sun)g.drawImage(IM.sun,Math.round(740-p*120-IM.sun.width/2),Math.round(120+p*20-IM.sun.height/2));else{g.fillStyle='rgba(248,244,232,.9)';g.beginPath();g.arc(740-p*120,120+p*20,38,0,7);g.fill()}
+  if(IM.sky)g.drawImage(IM.sky,0,0,W,H);else drawSky(top,bot,p);
+  if(IM.sun)g.drawImage(IM.sun,Math.round(740-p*120-IM.sun.width/2),Math.round(120+p*20-IM.sun.height/2));else if(IM.sky){g.fillStyle='rgba(248,244,232,.9)';g.beginPath();g.arc(740-p*120,120+p*20,38,0,7);g.fill()}
   [.2,.4,.65].forEach((f,i)=>{const bi=IM['bg'+(i+1)];if(bi){tile(bi,f,GY-bi.height);return}
     g.fillStyle='rgba(29,42,51,'+(.14+i*.17)+')';g.beginPath();g.moveTo(0,H);
     for(let x=0;x<=W;x+=8){const wx=x+cam*f;
@@ -359,8 +485,6 @@ function drawBG(){g.imageSmoothingEnabled=false;
     for(let j=0;j<3;j++){g.beginPath();g.moveTo(x-26+j*5,GY-h*.4-j*h*.22);g.lineTo(x,GY-h*.7-j*h*.2);g.lineTo(x+26-j*5,GY-h*.4-j*h*.22);g.fill()}
   }
   // inn and gate
-  if(scn==1)building(INN+60,170,'#3a2a22','inn');if(scn==3)building(GATE+120,260,'#2a3138','gate');
-  if(scn==1&&!IM.inn){g.fillStyle='#e0a458';g.beginPath();g.arc(INN-8-cam,GY-100,7,0,7);g.fill()}
   g.restore();
   if(IM.ground)tile(IM.ground,1,GY-28);else{const q=g.createLinearGradient(0,GY-28,0,H);q.addColorStop(0,'#536770');q.addColorStop(1,'#18242c');g.fillStyle=q;g.fillRect(0,GY-28,W,H-GY+28);
     g.strokeStyle='rgba(15,24,30,.25)';g.lineWidth=2;g.beginPath();
@@ -380,7 +504,7 @@ function line(x1,y1,x2,y2){
 }
 function man(x,y,k,f,a,t,z){
   const s=Math.sin(t*.3)*3;
-  z=z||1;g.save();g.translate(x-cam,y);g.scale(f*z,z);
+  z=(z||1)*CS.all*(CS[k]||1);g.save();g.translate(x-cam,y);g.scale(f*z,z);
   const sp=SPRITES[k];
   if(sp&&sp.ok){const fr=sp.n<2?0:(a>0&&sp.n>2)?sp.n-1:t?(sp.n>2?1+(t>>3)%(sp.n-2):(t>>4)%2):0;
     const S=sp.s||1;g.imageSmoothingEnabled=false;g.drawImage(sp.img,fr*sp.w,0,sp.w,sp.h,-sp.w*S/2,-sp.h*S,sp.w*S,sp.h*S);g.restore();return}
@@ -416,25 +540,32 @@ function draw(){
   // 深度：z 是相對判定線往下的距離，越大越靠近鏡頭、畫得越大；打鬥判定仍是左右一條線
   const A=[],put=(z,x,fn)=>A.push({z,x,fn}),sz=z=>1+(z-DEP)*.004;
   const who=(x,z,k,f,at,t,m)=>put(z,x,()=>man(x,GY+z,k,f,at,t,(m||1)*sz(z)));
-  if(scn==3)who(GATE,0,'shi',-1,0,0);
-  if(scn==1&&met==0)who(INN,10,'qiu',-1,0,tick*.1);
   E.forEach(e=>{if(e.x-cam<-80||e.x-cam>W+80)return;
     const home=e.boss?DEP:(e.t*7%64)-4,near=Math.abs(e.x-P.x)<140?DEP+(e.t%5-2)*5:home;
     e.z=e.z===undefined?home:e.z+(near-e.z)*.08;const z=e.z;
     put(z,e.x,()=>{man(e.x,GY+z,e.ar?'arc':'sol',e.d,0,tick+e.t,(e.boss?1.5:1)*sz(z));
-      const hy=GY+z-(e.boss?118:92);
+      const cs=CS.all*(CS[e.ar?'arc':'sol']||1),hy=GY+z-((e.boss?118:92)*cs)-(e.boss?0:12);
+      if(!e.boss&&e.mh){const bw=30*sz(z),bh=5,bx=Math.round(e.x-cam-bw/2),by=Math.round(GY+z-96*sz(z)*cs),r=Math.max(0,e.hp)/e.mh;
+        g.fillStyle='rgba(20,32,42,.85)';g.fillRect(bx-1,by-1,bw+2,bh+2);
+        g.fillStyle=r>.5?'#4caf6a':'#b3261e';g.fillRect(bx,by,bw*r,bh);
+}
       if(e.s==1||e.aw>0)label('!',34,e.x-cam,hy,'center','#b3261e');
       else if(e.s==4&&e.st>30)label('暈',24,e.x-cam,hy,'center','#59666e')})});
   who(hx,DEP-18,'hong',P.f,0,st=='play'&&Math.abs(P.x-P.f*55-hx)>3?tick:0);
   if(met>=1)who(qx,DEP+16,'qiu',qa&&!skillT?(Math.sign(P.x-qx)>0?-1:1):P.f,skillT?Math.min(14,skillT*.6):qa,tick);
-  put(DEP+1,P.x,()=>{if(!hasCustomAttackFX()){
+  put(DEP+1,P.x,()=>{const as=curAtk();
+    if(as){drawAtkSprite(as);return}
     if(P.dash>0){g.globalAlpha=.25;for(let k=3;k>0;k--)man(P.x-P.dd*k*20,P.y+DEP,'li',P.f,0,tick);g.globalAlpha=1}
     if(spin>0||P.dash>0||P.inv%8<4||P.pf>0||P.g>0)man(P.x,P.y+DEP,'li',P.f,P.atk,P.vx||P.dash?tick:0)
-  }});
+  });
   A.sort((m,n)=>m.z-n.z);
-  g.fillStyle='rgba(5,10,14,.35)';A.forEach(o=>{if(hasCustomAttackFX()&&o.z===DEP+1&&o.x===P.x)return;g.beginPath();g.ellipse(o.x-cam,GY+o.z,20*sz(o.z),6*sz(o.z),0,0,7);g.fill()});
+  g.fillStyle='rgba(5,10,14,.35)';A.forEach(o=>{g.beginPath();g.ellipse(o.x-cam,GY+o.z,20*sz(o.z),6*sz(o.z),0,0,7);g.fill()});
   if(SCN[scn].rain)drawRain();
   A.forEach(o=>o.fn());
+  if(st=='play'&&tk){const bx=Math.round(tk.x-cam),by=Math.round(GY-132+Math.sin(tick*.1)*3),tx=MOB||document.body.classList.contains('touch')?'點此對話':'E　對話';
+    g.fillStyle='rgba(244,246,246,.95)';g.fillRect(bx-56,by-18,112,36);g.strokeStyle='#1d2a33';g.lineWidth=2;g.strokeRect(bx-56,by-18,112,36);
+    g.beginPath();g.moveTo(bx-8,by+18);g.lineTo(bx,by+27);g.lineTo(bx+8,by+18);g.fill();
+    label(tx,20,bx,by+7,'center')}
   g.save();g.translate(0,DEP);
   renderArrow();
   AR.forEach(a=>{if(!IM.arrow&&AW&&AW.box){g.save();g.translate(a.x-cam,a.y);g.scale(Math.sign(a.vx)*.75,.75);g.imageSmoothingEnabled=false;g.drawImage(ac,18-AW.box.x,-AW.box.y);g.restore()}else if(IM.arrow){g.save();g.translate(a.x-cam,a.y);g.scale(Math.sign(a.vx),1);g.drawImage(IM.arrow,-IM.arrow.width/2,-IM.arrow.height/2);g.restore()}else{g.fillStyle='#14202a';g.fillRect(a.x-cam-10,a.y-1,20,3)}});
@@ -450,13 +581,15 @@ function draw(){
   g.fillStyle='rgba(20,32,42,.7)';g.fillRect(16,78,124,9);g.fillStyle=mu>=100?'#b3261e':'#8fc4e8';g.fillRect(18,80,120*mu/100,5);
   if(mu>=100)label('破陣 U 就緒',18,16,106,'left','#b3261e');
   label('斬 '+kos,24,W-24,108,'right');
-  if(scn<3&&P.x>L-700&&!(scn==1&&met==0)){const bo=E.some(e=>e.boss);label(bo?'守將擋路':'前往　'+SCN[scn+1].n+' ▶',26,W-24,144,'right',bo?'#b3261e':'#1d2a33')}
-  for(let i=0;i<P.max;i++){const hi=i<P.hp?IM.heart:IM.heart_empty;if(hi){g.drawImage(hi,16+i*(hi.width+4),16);continue}g.beginPath();g.arc(28+i*24,30,8,0,7);
-    g.fillStyle=i<P.hp?'#b3261e':'rgba(244,246,246,.7)';g.fill();g.strokeStyle='#f4f6f6';g.lineWidth=2;g.stroke()}
+  if(P.x>L-700&&(scn<SCN.length-1||SCN[scn].t=='end')){const bo=E.some(e=>e.boss),end=SCN[scn].t=='end';label(bo?'守將擋路':end?'走到盡頭　迎接結局 ▶':'前往　'+SCN[scn+1].n+' ▶',26,W-24,144,'right',bo?'#b3261e':(SCN[scn].in?'#f4f6f6':'#1d2a33'))}
+  {P.hd=P.hd===undefined?P.hp:P.hd+(P.hp-P.hd)*.2;const bx=16,by=16,bw=124,bh=16,r=Math.max(0,P.hd)/P.max;
+    g.fillStyle='rgba(20,32,42,.7)';g.fillRect(bx,by,bw,bh);
+    g.fillStyle=P.hp/P.max<=.25?'#b3261e':'#d9503f';g.fillRect(bx+2,by+2,(bw-4)*r,bh-4);
+    g.strokeStyle='#f4f6f6';g.lineWidth=1.5;g.strokeRect(bx,by,bw,bh)}
   label('錢 '+sc,22,W-24,36,'right');
   g.fillStyle='rgba(20,32,42,.7)';g.fillRect(16,46,124,9);g.fillStyle=P.sp<8?'#b3261e':'#d9b34a';g.fillRect(18,48,120*P.sp/100,5);
   if(met>=1)label(skillCD>0?'虯髯 '+Math.ceil(skillCD/60)+' 秒':'虯髯 L 就緒',20,16,70,'left',skillCD>0?'#59666e':'#1d2a33');
-  const bs=E.find(e=>e.boss);if(bs&&Math.abs(P.x-bs.x)<650){g.fillStyle='rgba(20,32,42,.8)';g.fillRect(330,64,300,12);g.fillStyle='#b3261e';g.fillRect(330,64,300*bs.hp/24,12);label('守城將',18,W/2,58,'center')}
+  const bs=E.find(e=>e.boss);if(bs&&Math.abs(P.x-bs.x)<650){g.fillStyle='rgba(20,32,42,.8)';g.fillRect(330,64,300,12);g.fillStyle='#b3261e';g.fillRect(330,64,300*Math.max(0,bs.hp)/bs.mh,12);label('守城將',18,W/2,58,'center')}
   if(bt>0){g.globalAlpha=Math.min(1,bt/40,(180-bt)/20);label(banner,44,W/2,120,'center');g.globalAlpha=1}
   if(st=='dialog'){
     if(IM.dialog)g.drawImage(IM.dialog,40,340,880,160);else{g.fillStyle='rgba(20,32,42,.93)';g.fillRect(40,340,880,160)}
@@ -517,8 +650,8 @@ function devPanel(){DEV.on=1;DEV.used=1;let p=$('dev');if(p){p.hidden=!p.hidden;
   const tg=(t,k,fn)=>add(t+'：關',b=>{DEV[k]=!DEV[k];b.textContent=t+'：'+(DEV[k]?'開':'關');if(fn)fn()});
   tg('解除橫向/全螢幕限制','free',()=>{document.body.classList.toggle('m',!DEV.free&&MOB);
     if(DEV.free){try{document.exitFullscreen&&document.fullscreenElement&&document.exitFullscreen();screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}}});
-  tg('無敵','god');tg('氣條常滿','mu');
-  SCN.forEach((S,i)=>add('→ '+S.n,()=>{if(i>=2&&!met){met=1;P.max=6;P.hp=P.max}fd=0;fdir=0;enterScene(i)}));
+  tg('無敵','god');tg('氣條常滿','mu');tg('只看圖片（關閉即時 PixelFX 劍痕）','pngonly');
+  SCN.forEach((S,i)=>add('→ '+S.n,()=>{fd=0;fdir=0;enterScene(i)}));
   add('傳到場景盡頭',()=>{P.x=L-80});
   add('收起面板',()=>{p.hidden=true});
   document.body.appendChild(p);const t=document.createElement('div');t.textContent='開發者模式已開啟（本局成績不會送出）';
